@@ -492,8 +492,9 @@ def main() -> None:
             )
         except Exception as exc:  # noqa: BLE001
             any_error = True
-            err_msg = str(exc).replace("\n", " ")[:180]
-            print(f"[ERROR]  {code}: {err_msg}", file=sys.stderr)
+            full_err = str(exc).replace("\n", " ")
+            err_msg = full_err[:240]
+            print(f"[ERROR]  {code}: {full_err}", file=sys.stderr)
             results.append(
                 {
                     "code": code,

@@ -3296,9 +3296,13 @@
 
       if (mode === 'stock') {
         stockSyncConfig = decryptStockConfig(keyBytes);
+        state.categoriesExpanded = true;
+      } else {
+        state.categoriesExpanded = false;
       }
 
       syncModeUI();
+      renderCategoryPills();
       document.body.classList.remove('locked');
       authOverlay.classList.add('hidden');
       authError.textContent = '';
@@ -3322,7 +3326,9 @@
       state.mode = 'view';
       state.priceAccess = false;
       state.showPrices = false;
+      state.categoriesExpanded = false;
       syncModeUI();
+      renderCategoryPills();
       document.body.classList.add('locked', 'no-price-access');
       syncPriceUI();
       authOverlay.classList.remove('hidden');
@@ -3366,11 +3372,13 @@
     }
 
     function renderCategoryPills() {
+      const alwaysShowAll = state.mode === 'stock';
+      const expanded = alwaysShowAll || state.categoriesExpanded;
       quickPills.innerHTML = '';
       quickPills.appendChild(makeCategoryPill('All', '', PRODUCTS.length));
 
       let list;
-      if (state.categoriesExpanded) {
+      if (expanded) {
         list = allCategories;
       } else {
         list = topCategories.slice();
@@ -3384,7 +3392,7 @@
       }
 
       const remaining = allCategories.length - topCategories.length;
-      if (!state.categoriesExpanded && remaining > 0) {
+      if (!expanded && remaining > 0) {
         const moreBtn = document.createElement('button');
         moreBtn.type = 'button';
         moreBtn.className = 'pill pill-more';
@@ -3396,10 +3404,11 @@
         quickPills.appendChild(moreBtn);
       }
 
-      catToggleBtn.textContent = state.categoriesExpanded
+      catToggleBtn.style.display = alwaysShowAll ? 'none' : '';
+      catToggleBtn.textContent = expanded
         ? 'Show fewer'
         : `Show all (${allCategories.length})`;
-      catToggleBtn.setAttribute('aria-expanded', String(state.categoriesExpanded));
+      catToggleBtn.setAttribute('aria-expanded', String(expanded));
     }
 
     function initCategories() {

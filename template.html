@@ -400,6 +400,43 @@
       opacity: 1;
     }
 
+    .pill.cat-partial {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.24) var(--cat-pct, 0%), #fffbeb var(--cat-pct, 0%));
+      border-color: var(--brand-border);
+      color: var(--ink);
+    }
+
+    .pill.cat-partial .pill-count {
+      background: rgba(217, 119, 6, 0.16);
+      color: #92400e;
+      opacity: 1;
+    }
+
+    .pill.cat-done {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .pill.cat-done .pill-count {
+      background: rgba(22, 101, 52, 0.14);
+      color: #166534;
+      opacity: 1;
+    }
+
+    .pill.active.cat-partial,
+    .pill.active.cat-done {
+      background: var(--header-bg);
+      border-color: var(--header-bg);
+      color: #ffffff;
+    }
+
+    .pill.active.cat-done .pill-count {
+      background: rgba(34, 197, 94, 0.25);
+      color: #86efac;
+      opacity: 1;
+    }
+
     .pill-more {
       border-style: dashed;
       border-color: var(--border-strong);
@@ -3248,6 +3285,7 @@
         const pct = st.total > 0 ? Math.round((st.counted / st.total) * 1000) / 10 : 0;
         stockProgressFill.style.width = `${Math.min(100, pct)}%`;
         stockProgressPct.textContent = `${pct.toFixed(pct === Math.floor(pct) ? 0 : 1)}%`;
+        renderCategoryPills();
       } else if (state.mode === 'order') {
         modePill.textContent = 'Order Taking · Mockup';
         modeHint.textContent = 'Tap any item to add qty to order (clears on each login)';
@@ -3365,12 +3403,39 @@
       return false;
     }
 
-    function makeCategoryPill(label, value, count) {
+    function getCategoryCountedMap() {
+      const byCat = new Map();
+      let totalCounted = 0;
+      for (let i = 0; i < PRODUCTS.length; i++) {
+        if (stockCounts.has(i) || lastPushedCounts.has(i)) {
+          totalCounted++;
+          const c = PRODUCTS[i].cat;
+          byCat.set(c, (byCat.get(c) || 0) + 1);
+        }
+      }
+      return { byCat, totalCounted };
+    }
+
+    function makeCategoryPill(label, value, count, counted = null) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'pill' + (state.category === value ? ' active' : '');
+      const inStockMode = state.mode === 'stock' && counted !== null;
+      const isDone = inStockMode && count > 0 && counted >= count;
+      const isPartial = inStockMode && counted > 0 && !isDone;
+      let cls = 'pill';
+      if (state.category === value) cls += ' active';
+      if (isDone) cls += ' cat-done';
+      else if (isPartial) cls += ' cat-partial';
+      btn.className = cls;
+      if (isPartial && count > 0) {
+        btn.style.setProperty('--cat-pct', `${Math.max(4, Math.round((counted / count) * 100))}%`);
+      }
       btn.dataset.cat = value;
-      btn.innerHTML = `<span>${escapeHtml(label)}</span><span class="pill-count">${count.toLocaleString()}</span>`;
+      const countText = inStockMode
+        ? `${counted.toLocaleString()} / ${count.toLocaleString()}`
+        : count.toLocaleString();
+      const prefix = isDone ? '&#10003; ' : '';
+      btn.innerHTML = `<span>${prefix}${escapeHtml(label)}</span><span class="pill-count">${countText}</span>`;
       btn.addEventListener('click', () => {
         setCategory(value);
       });
@@ -3380,8 +3445,11 @@
     function renderCategoryPills() {
       const alwaysShowAll = state.mode === 'stock';
       const expanded = alwaysShowAll || state.categoriesExpanded;
+      const catProgress = alwaysShowAll ? getCategoryCountedMap() : null;
       quickPills.innerHTML = '';
-      quickPills.appendChild(makeCategoryPill('All', '', PRODUCTS.length));
+      quickPills.appendChild(
+        makeCategoryPill('All', '', PRODUCTS.length, catProgress ? catProgress.totalCounted : null)
+      );
 
       let list;
       if (expanded) {
@@ -3394,7 +3462,9 @@
       }
 
       for (const cat of list) {
-        quickPills.appendChild(makeCategoryPill(cat, cat, catCounts.get(cat) || 0));
+        quickPills.appendChild(
+          makeCategoryPill(cat, cat, catCounts.get(cat) || 0, catProgress ? (catProgress.byCat.get(cat) || 0) : null)
+        );
       }
 
       const remaining = allCategories.length - topCategories.length;

@@ -1627,6 +1627,120 @@
       box-shadow: var(--shadow-xs);
     }
 
+    .numpad-history-btn {
+      display: none;
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    body.mode-stock .numpad-history-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .numpad-history-btn:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .numpad-card.showing-history .numpad-history-btn {
+      background: var(--header-bg);
+      border-color: var(--header-bg);
+      color: #ffffff;
+    }
+
+    .numpad-history-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+
+    .numpad-card.showing-history .numpad-history-panel {
+      display: flex;
+    }
+
+    .numpad-card.showing-history .numpad-display,
+    .numpad-card.showing-history .numpad-stock-tools,
+    .numpad-card.showing-history .numpad-grid,
+    .numpad-card.showing-history #numpadSaveBtn,
+    .numpad-card.showing-history #numpadRemoveBtn {
+      display: none !important;
+    }
+
+    .numpad-history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+
+    .numpad-history-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .numpad-history-date {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .numpad-history-meta {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+
+    .numpad-history-val {
+      font-size: 12.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .numpad-history-val.is-match {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+
+    .numpad-history-val.is-adj {
+      background: #fef3c7;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .numpad-history-empty {
+      text-align: center;
+      padding: 26px 12px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
     .order-qty-pill {
       display: inline-flex;
       align-items: center;
@@ -2282,11 +2396,12 @@
   </button>
 
   <div id="numpadOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="numpadDesc">
-    <div class="numpad-card">
+    <div id="numpadCard" class="numpad-card">
       <div class="numpad-header">
         <div class="numpad-top-row">
           <span id="numpadCode" class="code-badge">SKU</span>
           <span id="numpadModeTag" class="numpad-mode-tag">Stock Count</span>
+          <button type="button" id="numpadHistoryBtn" class="numpad-history-btn">History</button>
           <button type="button" id="numpadCloseBtn" class="modal-close-btn" aria-label="Close">&times;</button>
         </div>
         <div id="numpadDesc" class="numpad-desc">Product description</div>
@@ -2320,6 +2435,8 @@
         <button type="button" class="numpad-key" data-key="0">0</button>
         <button type="button" class="numpad-key key-fn" data-key="back" aria-label="Backspace">&#9003;</button>
       </div>
+
+      <div id="numpadHistoryPanel" class="numpad-history-panel" aria-live="polite"></div>
 
       <div class="numpad-actions">
         <button type="button" id="numpadCancelBtn" class="numpad-btn-secondary">Cancel</button>
@@ -2856,8 +2973,10 @@
     const loadMoreWrap = document.getElementById('loadMoreWrap');
     const fabTop = document.getElementById('fabTop');
     const numpadOverlay = document.getElementById('numpadOverlay');
+    const numpadCard = document.getElementById('numpadCard');
     const numpadCode = document.getElementById('numpadCode');
     const numpadModeTag = document.getElementById('numpadModeTag');
+    const numpadHistoryBtn = document.getElementById('numpadHistoryBtn');
     const numpadDesc = document.getElementById('numpadDesc');
     const numpadMeta = document.getElementById('numpadMeta');
     const numpadValue = document.getElementById('numpadValue');
@@ -2866,6 +2985,7 @@
     const numpadOpSetBtn = document.getElementById('numpadOpSetBtn');
     const numpadOpAddBtn = document.getElementById('numpadOpAddBtn');
     const numpadGrid = document.getElementById('numpadGrid');
+    const numpadHistoryPanel = document.getElementById('numpadHistoryPanel');
     const numpadCloseBtn = document.getElementById('numpadCloseBtn');
     const numpadCancelBtn = document.getElementById('numpadCancelBtn');
     const numpadRemoveBtn = document.getElementById('numpadRemoveBtn');
@@ -3107,6 +3227,19 @@
         const d = new Date(isoStr);
         if (Number.isNaN(d.getTime())) return '';
         return d.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+      } catch {
+        return '';
+      }
+    }
+
+    function formatShortDateTime(isoStr) {
+      if (!isoStr) return '';
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        const datePart = d.toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' });
+        const timePart = d.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', hour12: false });
+        return `${datePart}, ${timePart}`;
       } catch {
         return '';
       }
@@ -4513,9 +4646,115 @@
       updateNumpadDisplay();
     }
 
+    function resetNumpadHistoryUI() {
+      if (numpadCard) numpadCard.classList.remove('showing-history');
+      if (numpadHistoryBtn) numpadHistoryBtn.textContent = 'History';
+      if (numpadHistoryPanel) numpadHistoryPanel.innerHTML = '';
+    }
+
+    function renderItemHistory(p, pushedRows) {
+      const rows = [];
+      const active = stockCounts.get(p.idx);
+      if (active) {
+        const diff = active.qty - p.baseQty;
+        rows.push({
+          date: active.countedAt,
+          sageBefore: p.baseQty,
+          countedQty: active.qty,
+          adjustment: diff,
+          sameDaySales: 0,
+          by: active.by || '',
+          status: 'Pending push',
+        });
+      }
+      for (const r of pushedRows) {
+        rows.push({
+          date: r.pushedAt || '',
+          sageBefore: Number(r.sageBefore) || 0,
+          countedQty: Number(r.countedQty) || 0,
+          adjustment: Number(r.adjustment) || 0,
+          sameDaySales: Number(r.sameDaySales) || 0,
+          by: String(r.by || ''),
+          status: String(r.result || 'Pushed'),
+        });
+      }
+
+      if (rows.length === 0) {
+        numpadHistoryPanel.innerHTML = '<div class="numpad-history-empty">No past counts or adjustments recorded for this item yet.</div>';
+        return;
+      }
+
+      const html = [];
+      for (const r of rows) {
+        const dt = formatShortDateTime(r.date) || 'Recorded';
+        const sign = r.adjustment > 0 ? '+' : '';
+        const isMatch = r.adjustment === 0;
+        const valText = isMatch
+          ? `✓ ${r.countedQty.toLocaleString()} (Matched)`
+          : `${r.sageBefore.toLocaleString()} → ${r.countedQty.toLocaleString()} (${sign}${r.adjustment.toLocaleString()})`;
+        const valCls = isMatch ? 'is-match' : 'is-adj';
+        const metaParts = [
+          r.status,
+          r.by ? `by ${r.by}` : '',
+          r.sameDaySales ? `sales: ${r.sameDaySales}` : '',
+        ].filter(Boolean).join(' · ');
+
+        html.push(`
+          <div class="numpad-history-row">
+            <div class="numpad-history-left">
+              <div class="numpad-history-date">${escapeHtml(dt)}</div>
+              <div class="numpad-history-meta">${escapeHtml(metaParts)}</div>
+            </div>
+            <div class="numpad-history-val ${valCls}">${escapeHtml(valText)}</div>
+          </div>
+        `);
+      }
+      numpadHistoryPanel.innerHTML = html.join('');
+    }
+
+    async function toggleNumpadHistory() {
+      if (numpadState.idx === null || state.mode !== 'stock') return;
+      const showing = numpadCard.classList.toggle('showing-history');
+      numpadHistoryBtn.textContent = showing ? 'Back to Pad' : 'History';
+      if (!showing) return;
+
+      const idx = numpadState.idx;
+      const p = PRODUCTS[idx];
+      if (!p) return;
+
+      if (!stockSyncConfig) {
+        renderItemHistory(p, []);
+        return;
+      }
+
+      numpadHistoryPanel.innerHTML = '<div class="numpad-history-empty">Loading count history…</div>';
+      try {
+        const cfg = stockSyncConfig;
+        const sep = cfg.url.includes('?') ? '&' : '?';
+        const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}&action=report`, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Failed to load history');
+        if (numpadState.idx !== idx || !numpadCard.classList.contains('showing-history')) return;
+
+        const logArr = Array.isArray(data.log) ? data.log : [];
+        const itemRows = logArr
+          .filter((r) => String(r.code || '').trim() === p.code && !(r.result && String(r.result).toLowerCase().includes('error')))
+          .reverse();
+        renderItemHistory(p, itemRows);
+      } catch (err) {
+        if (numpadState.idx !== idx || !numpadCard.classList.contains('showing-history')) return;
+        numpadHistoryPanel.innerHTML = '<div class="numpad-history-empty">Could not load history — check connection and try again.</div>';
+      }
+    }
+
     function openNumpad(idx) {
       const p = PRODUCTS[idx];
       if (!p) return;
+      resetNumpadHistoryUI();
       numpadState.idx = idx;
       numpadState.fresh = true;
       numpadState.op = 'set';
@@ -4570,6 +4809,7 @@
 
     function closeNumpad() {
       numpadState.idx = null;
+      resetNumpadHistoryUI();
       if (numpadOverlay) numpadOverlay.classList.remove('open');
     }
 
@@ -5115,6 +5355,7 @@
       handleNumpadKey(btn.dataset.key);
     });
 
+    numpadHistoryBtn.addEventListener('click', toggleNumpadHistory);
     numpadMatchBtn.addEventListener('click', markMatchesSage);
     numpadOpSetBtn.addEventListener('click', () => setNumpadOp('set'));
     numpadOpAddBtn.addEventListener('click', () => setNumpadOp('add'));

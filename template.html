@@ -3193,15 +3193,19 @@
       closeReview();
     }
 
-    function getStockStats() {
-      const total = PRODUCTS.length;
+    function getStockStats(catFilter = '') {
+      let total = 0;
       let counted = 0;
       let changed = 0;
       let pending = 0;
+      let activeCount = 0;
       for (let i = 0; i < PRODUCTS.length; i++) {
+        if (catFilter && PRODUCTS[i].cat !== catFilter) continue;
+        total++;
         const active = stockCounts.get(i);
         const pushed = lastPushedCounts.get(i);
         if (active) {
+          activeCount++;
           counted++;
           if (active.qty !== PRODUCTS[i].baseQty) changed++;
           if (active.status === 'pending') pending++;
@@ -3211,7 +3215,7 @@
         }
       }
       const uncounted = total - counted;
-      return { total, counted, uncounted, changed, pending, activeCount: stockCounts.size };
+      return { total, counted, uncounted, changed, pending, activeCount };
     }
 
     function syncModeUI() {
@@ -3220,17 +3224,19 @@
       document.body.classList.toggle('stock-live', state.mode === 'stock' && !!stockSyncConfig);
 
       if (state.mode === 'stock') {
-        const st = getStockStats();
+        const st = getStockStats(state.category);
+        const globalSt = state.category ? getStockStats('') : st;
         modePill.textContent = stockSyncConfig ? 'Stock Take · Live' : 'Stock Take · Mockup';
         modeHint.textContent = stockSyncConfig
           ? 'Shared live across all staff phones · Tap any item to count'
           : 'Tap any item to count (matches Sage or enter new count)';
-        modeSummaryText.textContent = `${st.counted.toLocaleString()} / ${st.total.toLocaleString()} counted` +
+        const catSuffix = state.category ? ` (${state.category})` : '';
+        modeSummaryText.textContent = `${st.counted.toLocaleString()} / ${st.total.toLocaleString()} counted${catSuffix}` +
           (st.changed > 0 ? ` · ${st.changed} changed` : '');
         modeReviewBtn.textContent = stockSyncConfig
-          ? `Review & Push (${st.activeCount})`
-          : `Review (${st.activeCount})`;
-        modeReviewBtn.disabled = st.activeCount === 0;
+          ? `Review & Push (${globalSt.activeCount})`
+          : `Review (${globalSt.activeCount})`;
+        modeReviewBtn.disabled = globalSt.activeCount === 0;
 
         sfCountAll.textContent = st.total.toLocaleString();
         sfCountUncounted.textContent = st.uncounted.toLocaleString();

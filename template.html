@@ -3085,14 +3085,20 @@
         for (const [code, rec] of Object.entries(remoteLastPushed)) {
           const idx = codeToIdx.get(code);
           if (idx === undefined || !rec) continue;
+          const sageBefore = Number(rec.sageBefore) || 0;
+          const sageAfter = Number(rec.sageAfter) || 0;
           lastPushedCounts.set(idx, {
             pushedAt: String(rec.pushedAt || ''),
-            sageBefore: Number(rec.sageBefore) || 0,
+            sageBefore,
             countedQty: Number(rec.countedQty) || 0,
             adjustment: Number(rec.adjustment) || 0,
-            sageAfter: Number(rec.sageAfter) || 0,
+            sageAfter,
             by: String(rec.by || ''),
           });
+          // If this tab hasn't reloaded the rebuilt index.html yet, reflect the pushed qty immediately
+          if (PRODUCTS[idx].baseQty === sageBefore && sageAfter !== sageBefore) {
+            PRODUCTS[idx].qty = sageAfter;
+          }
         }
       }
       if (remoteCounts && typeof remoteCounts === 'object') {

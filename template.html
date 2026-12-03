@@ -3163,7 +3163,8 @@
       } catch (err) {
         if (state.mode === 'stock' && stockSyncConfig === cfg) {
           setStockSyncUI('error');
-          showToast(errorMsg || 'Sync failed — refreshing shared counts');
+          const detail = (err && err.message) ? `: ${err.message}` : '';
+          showToast(`${errorMsg || 'Sync failed'}${detail}`);
           fetchLiveStockCounts({ silent: true });
         }
         return false;

@@ -147,7 +147,8 @@ def fetch_movements_since(
             data, _ = _http_json(next_url, headers=headers, timeout=30)
             for mv in data.get("$items") or []:
                 ref = str(mv.get("reference") or "")
-                if ref.startswith("EPT-ST-"):
+                det = str(mv.get("details") or "")
+                if ref.startswith("EPT-ST-") or det.startswith("EPT-ST-"):
                     continue
                 created_dt = parse_iso_utc(str(mv.get("created_at") or ""))
                 if created_dt is None:
@@ -191,13 +192,13 @@ def post_stock_movement(
     if business_id:
         headers["X-Business"] = business_id
 
+    full_details = f"{reference} {details}".strip()
     mv_body: dict[str, object] = {
         "stock_item_id": stock_item_id,
         "date": date_str,
         "quantity": quantity,
         "cost_price": round(cost_price, 4) if cost_price is not None and cost_price >= 0 else 0.0,
-        "reference": reference[:25],
-        "details": details[:255],
+        "details": full_details[:255],
     }
 
     payload = json.dumps({"stock_movement": mv_body}).encode("utf-8")

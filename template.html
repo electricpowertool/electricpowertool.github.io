@@ -2236,7 +2236,6 @@
       <div id="reviewTotals" class="review-totals"></div>
       <div class="review-footer">
         <button type="button" id="reviewClearBtn" class="numpad-btn-secondary">Clear All</button>
-        <button type="button" id="reviewCsvBtn" class="numpad-btn-secondary" style="display: none;">Download CSV</button>
         <button type="button" id="reviewCopyBtn" class="numpad-btn-secondary">Copy Summary</button>
         <button type="button" id="reviewSubmitBtn" class="numpad-btn-primary">Push to Sage (Mockup)</button>
       </div>
@@ -2758,7 +2757,6 @@
     const reviewTotals = document.getElementById('reviewTotals');
     const reviewCloseBtn = document.getElementById('reviewCloseBtn');
     const reviewClearBtn = document.getElementById('reviewClearBtn');
-    const reviewCsvBtn = document.getElementById('reviewCsvBtn');
     const reviewCopyBtn = document.getElementById('reviewCopyBtn');
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
     const toastEl = document.getElementById('toast');
@@ -4349,57 +4347,7 @@
       if (reviewOverlay) reviewOverlay.classList.remove('open');
     }
 
-    function csvEscape(val) {
-      const s = String(val ?? '');
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    }
-
-    function downloadStockCsv() {
-      if (stockCounts.size === 0) return;
-      const rows = [['Item Code', 'Description', 'Sage Qty', 'Counted Qty', 'Variance', 'Status', 'Counted By', 'Counted At']];
-      for (const [idx, entry] of stockCounts.entries()) {
-        const p = PRODUCTS[idx];
-        if (!p) continue;
-        const diff = entry.qty - p.baseQty;
-        rows.push([
-          p.code,
-          p.desc,
-          p.baseQty,
-          entry.qty,
-          diff,
-          entry.status === 'synced' ? 'Synced' : (diff === 0 ? 'Matched' : 'Changed'),
-          entry.by || '',
-          entry.countedAt || '',
-        ]);
-      }
-      const csv = rows.map((r) => r.map(csvEscape).join(',')).join('\r\n') + '\r\n';
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const today = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `stock_take_${today}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`Downloaded stock_take_${today}.csv`);
-    }
-
     function buildSummaryText() {
-      if (state.mode === 'stock') {
-        const st = getStockStats();
-        const lines = [`STOCK TAKE SUMMARY (${st.counted}/${st.total} counted, ${st.changed} changed)`];
-        for (const [idx, entry] of stockCounts.entries()) {
-          const p = PRODUCTS[idx];
-          const diff = entry.qty - p.baseQty;
-          const sign = diff > 0 ? '+' : '';
-          const diffStr = diff === 0 ? 'matches Sage' : `${sign}${diff}`;
-          const byStr = entry.by ? ` [${entry.by}]` : '';
-          lines.push(`${p.code} | ${p.desc} | Sage: ${p.baseQty} -> Counted: ${entry.qty} (${diffStr})${byStr}`);
-        }
-        return lines.join('\n');
-      }
       const customer = (orderCustomerInput.value || '').trim();
       const notes = (orderNotesInput.value || '').trim();
       const lines = ['SALES ORDER (MOCKUP)'];
@@ -4428,20 +4376,16 @@
         reviewTitle.textContent = `Stock Take Summary (${st.counted} counted)`;
         reviewNote.textContent = 'Mockup preview — no data is stored locally or sent to Sage yet. Next step connects shared multi-person sheet + daily Sage push.';
         orderCustomerFields.style.display = 'none';
-        reviewCsvBtn.style.display = '';
+        reviewCopyBtn.style.display = 'none';
         reviewSubmitBtn.textContent = st.pending > 0 ? `Push ${st.pending} to Sage (Mockup)` : 'All Synced (Mockup)';
 
         if (stockCounts.size === 0) {
           reviewList.innerHTML = '<div class="review-note">No items counted yet. Tap any product to mark it counted.</div>';
           reviewTotals.innerHTML = '';
           reviewSubmitBtn.disabled = true;
-          reviewCopyBtn.disabled = true;
-          reviewCsvBtn.disabled = true;
           return;
         }
         reviewSubmitBtn.disabled = st.pending === 0;
-        reviewCopyBtn.disabled = false;
-        reviewCsvBtn.disabled = false;
 
         // Show changed items first, then confirmed matches
         const entries = Array.from(stockCounts.entries()).sort((a, b) => {
@@ -4493,7 +4437,7 @@
         reviewTitle.textContent = `Current Order (${orderLines.size})`;
         reviewNote.textContent = 'Salesman order mockup — clears automatically on each login.';
         orderCustomerFields.style.display = 'grid';
-        reviewCsvBtn.style.display = 'none';
+        reviewCopyBtn.style.display = '';
         reviewSubmitBtn.textContent = 'Submit Order (Mockup)';
 
         if (orderLines.size === 0) {
@@ -4616,8 +4560,6 @@
       render();
       showToast(state.mode === 'stock' ? 'Cleared all stock take counts' : 'Cleared order');
     });
-
-    reviewCsvBtn.addEventListener('click', downloadStockCsv);
 
     reviewCopyBtn.addEventListener('click', () => {
       const text = buildSummaryText();

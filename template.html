@@ -1250,6 +1250,119 @@
       transform: none;
     }
 
+    .counter-name-input {
+      height: 32px;
+      width: 128px;
+      padding: 0 10px;
+      border: 1px solid var(--brand-border);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      display: none;
+    }
+
+    body.mode-stock .counter-name-input {
+      display: inline-block;
+    }
+
+    .counter-name-input:focus {
+      border-color: var(--accent);
+    }
+
+    .stock-bar-row {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(217, 119, 6, 0.22);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    body.mode-stock .stock-bar-row {
+      display: flex;
+    }
+
+    .stock-filter-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .stock-filter-btn {
+      appearance: none;
+      border: 1px solid var(--brand-border);
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .stock-filter-btn:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .stock-filter-btn[aria-pressed="true"] {
+      background: var(--header-bg);
+      border-color: var(--header-bg);
+      color: #ffffff;
+    }
+
+    .stock-filter-btn .sf-count {
+      opacity: 0.78;
+      font-weight: 700;
+    }
+
+    .stock-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 170px;
+      flex: 1;
+      max-width: 280px;
+    }
+
+    .stock-progress-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(217, 119, 6, 0.18);
+      overflow: hidden;
+    }
+
+    .stock-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #059669 100%);
+      transition: width 0.2s ease;
+    }
+
+    .stock-progress-pct {
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--brand-ink);
+      white-space: nowrap;
+    }
+
     /* Interactive Card & Row states in Stock / Order modes */
     body.mode-stock .product-card,
     body.mode-order .product-card,
@@ -1272,6 +1385,12 @@
       box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.16), var(--shadow-xs);
     }
 
+    .product-card.is-counted {
+      border-color: #10b981;
+      background: #f5fdf9;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.14), var(--shadow-xs);
+    }
+
     .product-card.is-ordered {
       border-color: #10b981;
       background: #f5fdf9;
@@ -1280,6 +1399,10 @@
 
     .catalog-table tbody tr.is-edited {
       background: #fffbeb;
+    }
+
+    .catalog-table tbody tr.is-counted {
+      background: #ecfdf5;
     }
 
     .catalog-table tbody tr.is-ordered {
@@ -1294,6 +1417,108 @@
 
     .stock-badge.edited::before {
       background: var(--accent);
+    }
+
+    .stock-badge.counted {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid var(--success-border);
+    }
+
+    .stock-badge.counted::before {
+      background: #10b981;
+    }
+
+    .counted-check-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .counted-check-pill.matched {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .counted-check-pill.changed {
+      background: var(--accent);
+      color: #121824;
+    }
+
+    .counted-check-pill.synced {
+      background: #0f766e;
+      color: #ffffff;
+    }
+
+    .numpad-stock-tools {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    body.mode-stock .numpad-stock-tools {
+      display: flex;
+    }
+
+    .numpad-match-btn {
+      appearance: none;
+      border: 1.5px solid var(--success-border);
+      background: var(--success-bg);
+      color: var(--success);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      height: 44px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .numpad-match-btn:hover {
+      background: #d1fae5;
+    }
+
+    .numpad-match-btn:active {
+      transform: scale(0.98);
+    }
+
+    .numpad-op-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .numpad-op-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .numpad-op-btn[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-xs);
     }
 
     .order-qty-pill {
@@ -1796,11 +2021,26 @@
       <div class="mode-bar-inner">
         <div class="mode-bar-left">
           <span id="modePill" class="mode-pill">Stock Take Mockup</span>
+          <input id="counterNameInput" class="counter-name-input" type="text" maxlength="24" placeholder="Your name" aria-label="Counter name" />
           <span id="modeHint" class="mode-hint">Tap any item to enter a new stock count</span>
         </div>
         <div class="mode-bar-right">
-          <span id="modeSummaryText" class="mode-summary-text">0 changes</span>
-          <button type="button" id="modeReviewBtn" class="mode-action-btn" disabled>Review Changes</button>
+          <span id="modeSummaryText" class="mode-summary-text">0 counted</span>
+          <button type="button" id="modeReviewBtn" class="mode-action-btn" disabled>Review Counted</button>
+        </div>
+      </div>
+      <div id="stockBarRow" class="stock-bar-row">
+        <div id="stockFilterGroup" class="stock-filter-group" role="group" aria-label="Filter by stock take status">
+          <button type="button" class="stock-filter-btn" data-sfilter="all" aria-pressed="true">All <span class="sf-count" id="sfCountAll">0</span></button>
+          <button type="button" class="stock-filter-btn" data-sfilter="uncounted" aria-pressed="false">Uncounted <span class="sf-count" id="sfCountUncounted">0</span></button>
+          <button type="button" class="stock-filter-btn" data-sfilter="counted" aria-pressed="false">Counted <span class="sf-count" id="sfCountCounted">0</span></button>
+          <button type="button" class="stock-filter-btn" data-sfilter="changed" aria-pressed="false">Changed <span class="sf-count" id="sfCountChanged">0</span></button>
+        </div>
+        <div class="stock-progress-wrap" aria-label="Stock take progress">
+          <div class="stock-progress-track">
+            <div id="stockProgressFill" class="stock-progress-fill"></div>
+          </div>
+          <span id="stockProgressPct" class="stock-progress-pct">0%</span>
         </div>
       </div>
     </div>
@@ -1950,6 +2190,14 @@
         <div id="numpadSub" class="numpad-sub"></div>
       </div>
 
+      <div id="numpadStockTools" class="numpad-stock-tools">
+        <button type="button" id="numpadMatchBtn" class="numpad-match-btn">&#10003; Matches Sage (0)</button>
+        <div class="numpad-op-toggle" role="group" aria-label="Count input mode">
+          <button type="button" id="numpadOpSetBtn" class="numpad-op-btn" aria-pressed="true">Set Total</button>
+          <button type="button" id="numpadOpAddBtn" class="numpad-op-btn" aria-pressed="false">+ Add to Count</button>
+        </div>
+      </div>
+
       <div id="numpadGrid" class="numpad-grid">
         <button type="button" class="numpad-key" data-key="1">1</button>
         <button type="button" class="numpad-key" data-key="2">2</button>
@@ -1967,7 +2215,7 @@
 
       <div class="numpad-actions">
         <button type="button" id="numpadCancelBtn" class="numpad-btn-secondary">Cancel</button>
-        <button type="button" id="numpadRemoveBtn" class="numpad-btn-danger" style="display: none;">Reset</button>
+        <button type="button" id="numpadRemoveBtn" class="numpad-btn-danger" style="display: none;">Uncount</button>
         <button type="button" id="numpadSaveBtn" class="numpad-btn-primary">Save Count</button>
       </div>
     </div>
@@ -1976,10 +2224,10 @@
   <div id="reviewOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
     <div class="review-card">
       <div class="review-header">
-        <h2 id="reviewTitle">Stock Take Changes</h2>
+        <h2 id="reviewTitle">Stock Take Summary</h2>
         <button type="button" id="reviewCloseBtn" class="modal-close-btn" aria-label="Close">&times;</button>
       </div>
-      <div id="reviewNote" class="review-note">Mockup only — changes clear automatically on each login.</div>
+      <div id="reviewNote" class="review-note">Mockup only — counts clear automatically on each login.</div>
       <div id="orderCustomerFields" class="order-customer-fields" style="display: none;">
         <input id="orderCustomerInput" class="order-input" type="text" placeholder="Customer / Account name (optional)" />
         <input id="orderNotesInput" class="order-input" type="text" placeholder="Delivery / PO note (optional)" />
@@ -1988,6 +2236,7 @@
       <div id="reviewTotals" class="review-totals"></div>
       <div class="review-footer">
         <button type="button" id="reviewClearBtn" class="numpad-btn-secondary">Clear All</button>
+        <button type="button" id="reviewCsvBtn" class="numpad-btn-secondary" style="display: none;">Download CSV</button>
         <button type="button" id="reviewCopyBtn" class="numpad-btn-secondary">Copy Summary</button>
         <button type="button" id="reviewSubmitBtn" class="numpad-btn-primary">Push to Sage (Mockup)</button>
       </div>
@@ -2419,6 +2668,7 @@
     // State
     let state = {
       mode: 'view',
+      stockFilter: 'all', // 'all' | 'uncounted' | 'counted' | 'changed'
       query: '',
       category: '',
       switchedFromCat: '',
@@ -2434,10 +2684,10 @@
       categoriesExpanded: false
     };
 
-    // Session-only mockup stores (cleared automatically on every login / reload)
-    const stockEdits = new Map(); // product idx -> new count
+    // Session-only mockup stores (no localStorage — cleared automatically on every login / reload)
+    const stockCounts = new Map(); // product idx -> { qty, status: 'pending'|'synced', by, countedAt }
     const orderLines = new Map(); // product idx -> order qty
-    const numpadState = { idx: null, inputStr: '', fresh: true };
+    const numpadState = { idx: null, inputStr: '', fresh: true, op: 'set' };
     let toastTimer = null;
 
     // Elements
@@ -2449,9 +2699,17 @@
     const subtitleEl = document.getElementById('subtitle');
     const modeBar = document.getElementById('modeBar');
     const modePill = document.getElementById('modePill');
+    const counterNameInput = document.getElementById('counterNameInput');
     const modeHint = document.getElementById('modeHint');
     const modeSummaryText = document.getElementById('modeSummaryText');
     const modeReviewBtn = document.getElementById('modeReviewBtn');
+    const stockFilterGroup = document.getElementById('stockFilterGroup');
+    const sfCountAll = document.getElementById('sfCountAll');
+    const sfCountUncounted = document.getElementById('sfCountUncounted');
+    const sfCountCounted = document.getElementById('sfCountCounted');
+    const sfCountChanged = document.getElementById('sfCountChanged');
+    const stockProgressFill = document.getElementById('stockProgressFill');
+    const stockProgressPct = document.getElementById('stockProgressPct');
     const searchInput = document.getElementById('searchInput');
     const clearBtn = document.getElementById('clearBtn');
     const catToggleBtn = document.getElementById('catToggleBtn');
@@ -2482,6 +2740,9 @@
     const numpadMeta = document.getElementById('numpadMeta');
     const numpadValue = document.getElementById('numpadValue');
     const numpadSub = document.getElementById('numpadSub');
+    const numpadMatchBtn = document.getElementById('numpadMatchBtn');
+    const numpadOpSetBtn = document.getElementById('numpadOpSetBtn');
+    const numpadOpAddBtn = document.getElementById('numpadOpAddBtn');
     const numpadGrid = document.getElementById('numpadGrid');
     const numpadCloseBtn = document.getElementById('numpadCloseBtn');
     const numpadCancelBtn = document.getElementById('numpadCancelBtn');
@@ -2497,6 +2758,7 @@
     const reviewTotals = document.getElementById('reviewTotals');
     const reviewCloseBtn = document.getElementById('reviewCloseBtn');
     const reviewClearBtn = document.getElementById('reviewClearBtn');
+    const reviewCsvBtn = document.getElementById('reviewCsvBtn');
     const reviewCopyBtn = document.getElementById('reviewCopyBtn');
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
     const toastEl = document.getElementById('toast');
@@ -2669,8 +2931,9 @@
     }
 
     function resetMockupSession() {
-      stockEdits.clear();
+      stockCounts.clear();
       orderLines.clear();
+      state.stockFilter = 'all';
       for (let i = 0; i < PRODUCTS.length; i++) {
         PRODUCTS[i].qty = PRODUCTS[i].baseQty;
       }
@@ -2680,17 +2943,43 @@
       closeReview();
     }
 
+    function getStockStats() {
+      const total = PRODUCTS.length;
+      const counted = stockCounts.size;
+      const uncounted = total - counted;
+      let changed = 0;
+      let pending = 0;
+      for (const [idx, entry] of stockCounts.entries()) {
+        const p = PRODUCTS[idx];
+        if (p && entry.qty !== p.baseQty) changed++;
+        if (entry.status === 'pending') pending++;
+      }
+      return { total, counted, uncounted, changed, pending };
+    }
+
     function syncModeUI() {
       document.body.classList.toggle('mode-stock', state.mode === 'stock');
       document.body.classList.toggle('mode-order', state.mode === 'order');
 
       if (state.mode === 'stock') {
+        const st = getStockStats();
         modePill.textContent = 'Stock Take · Mockup';
-        modeHint.textContent = 'Tap any item to enter a new count (clears on each login)';
-        const count = stockEdits.size;
-        modeSummaryText.textContent = count === 1 ? '1 item counted' : `${count} items counted`;
-        modeReviewBtn.textContent = `Review Changes (${count})`;
-        modeReviewBtn.disabled = count === 0;
+        modeHint.textContent = 'Tap any item to count (matches Sage or enter new count)';
+        modeSummaryText.textContent = `${st.counted.toLocaleString()} / ${st.total.toLocaleString()} counted` +
+          (st.changed > 0 ? ` · ${st.changed} changed` : '');
+        modeReviewBtn.textContent = `Review (${st.counted})`;
+        modeReviewBtn.disabled = st.counted === 0;
+
+        sfCountAll.textContent = st.total.toLocaleString();
+        sfCountUncounted.textContent = st.uncounted.toLocaleString();
+        sfCountCounted.textContent = st.counted.toLocaleString();
+        sfCountChanged.textContent = st.changed.toLocaleString();
+        for (const btn of stockFilterGroup.querySelectorAll('.stock-filter-btn')) {
+          btn.setAttribute('aria-pressed', String(btn.dataset.sfilter === state.stockFilter));
+        }
+        const pct = st.total > 0 ? Math.round((st.counted / st.total) * 1000) / 10 : 0;
+        stockProgressFill.style.width = `${Math.min(100, pct)}%`;
+        stockProgressPct.textContent = `${pct.toFixed(pct === Math.floor(pct) ? 0 : 1)}%`;
       } else if (state.mode === 'order') {
         modePill.textContent = 'Order Taking · Mockup';
         modeHint.textContent = 'Tap any item to add qty to order (clears on each login)';
@@ -3314,6 +3603,19 @@
         }
       }
 
+      if (state.mode === 'stock' && state.stockFilter !== 'all') {
+        if (state.stockFilter === 'uncounted') {
+          matched = matched.filter((p) => !stockCounts.has(p.idx));
+        } else if (state.stockFilter === 'counted') {
+          matched = matched.filter((p) => stockCounts.has(p.idx));
+        } else if (state.stockFilter === 'changed') {
+          matched = matched.filter((p) => {
+            const entry = stockCounts.get(p.idx);
+            return entry && entry.qty !== p.baseQty;
+          });
+        }
+      }
+
       const effectiveSort = (parsed.sortIntent && !state.sortManual)
         ? parsed.sortIntent
         : state.sort;
@@ -3481,7 +3783,13 @@
         emptyState.style.display = 'block';
         loadMoreWrap.style.display = 'none';
         searchAllCatsBtn.style.display = 'none';
-        emptyMsg.textContent = `No products matched "${state.query}". Try shorter words or just the size (e.g. "12mm" or "230").`;
+        if (state.mode === 'stock' && state.stockFilter !== 'all' && !state.query.trim()) {
+          const labels = { uncounted: 'uncounted', counted: 'counted', changed: 'changed' };
+          emptyMsg.textContent = `No ${labels[state.stockFilter] || ''} items in this view yet.`;
+        } else {
+          emptyMsg.textContent = `No products matched "${state.query}". Try shorter words or just the size (e.g. "12mm" or "230").`;
+        }
+        syncModeUI();
         return;
       }
 
@@ -3505,30 +3813,54 @@
           ? `<span class="price-val poa">POA</span>`
           : `<span class="price-val">${priceObj.text}</span><span class="price-vat">${vatLabel}</span>`;
 
-        const isStockEdited = state.mode === 'stock' && stockEdits.has(p.idx);
+        const stockEntry = state.mode === 'stock' ? stockCounts.get(p.idx) : null;
+        const isStockCounted = Boolean(stockEntry);
+        const isStockChanged = isStockCounted && stockEntry.qty !== p.baseQty;
+        const isStockSynced = isStockCounted && stockEntry.status === 'synced';
         const orderQty = state.mode === 'order' ? (orderLines.get(p.idx) || 0) : 0;
-        const cardStateCls = isStockEdited ? ' is-edited' : (orderQty > 0 ? ' is-ordered' : '');
+
+        let cardStateCls = '';
+        if (isStockChanged && !isStockSynced) cardStateCls = ' is-edited';
+        else if (isStockCounted) cardStateCls = ' is-counted';
+        else if (orderQty > 0) cardStateCls = ' is-ordered';
 
         let cardStockBadge = `<span class="stock-badge ${qtyObj.cls}">${qtyObj.mobileText}</span>`;
         let rowStockBadge = `<span class="stock-badge ${qtyObj.cls}">${qtyObj.text}</span>`;
-        if (isStockEdited) {
-          const newQty = stockEdits.get(p.idx);
-          cardStockBadge = `<span class="stock-badge edited">Count: ${newQty.toLocaleString()} (was ${p.baseQty.toLocaleString()})</span>`;
-          rowStockBadge = `<span class="stock-badge edited">${newQty.toLocaleString()} (was ${p.baseQty.toLocaleString()})</span>`;
+        if (isStockCounted) {
+          const newQty = stockEntry.qty;
+          if (isStockChanged) {
+            const diff = newQty - p.baseQty;
+            const sign = diff > 0 ? '+' : '';
+            cardStockBadge = `<span class="stock-badge edited">Counted: ${newQty.toLocaleString()} (was ${p.baseQty.toLocaleString()}, ${sign}${diff})</span>`;
+            rowStockBadge = `<span class="stock-badge edited">${newQty.toLocaleString()} (was ${p.baseQty.toLocaleString()})</span>`;
+          } else {
+            cardStockBadge = `<span class="stock-badge counted">Counted: ${newQty.toLocaleString()}</span>`;
+            rowStockBadge = `<span class="stock-badge counted">&#10003; ${newQty.toLocaleString()}</span>`;
+          }
         }
 
         let cardRightMeta = `<span class="card-cat" title="${catHtml}">${catHtml}</span>`;
+        let rowDescExtra = '';
         if (orderQty > 0) {
           cardRightMeta = `<span class="order-qty-pill">Order: ${orderQty.toLocaleString()}</span>`;
-        } else if (state.mode === 'stock' && !isStockEdited) {
+          rowDescExtra = ` <span class="order-qty-pill" style="margin-left:6px;">Order: ${orderQty.toLocaleString()}</span>`;
+        } else if (isStockCounted) {
+          const bySuffix = stockEntry.by ? ` · ${escapeHtml(stockEntry.by)}` : '';
+          if (isStockSynced) {
+            cardRightMeta = `<span class="counted-check-pill synced">&#10003; Synced${bySuffix}</span>`;
+            rowDescExtra = ` <span class="counted-check-pill synced" style="margin-left:6px;">&#10003; Synced${bySuffix}</span>`;
+          } else if (isStockChanged) {
+            cardRightMeta = `<span class="counted-check-pill changed">&#10003; Changed${bySuffix}</span>`;
+            rowDescExtra = ` <span class="counted-check-pill changed" style="margin-left:6px;">&#10003; Changed${bySuffix}</span>`;
+          } else {
+            cardRightMeta = `<span class="counted-check-pill matched">&#10003; Matches Sage${bySuffix}</span>`;
+            rowDescExtra = ` <span class="counted-check-pill matched" style="margin-left:6px;">&#10003; Counted${bySuffix}</span>`;
+          }
+        } else if (state.mode === 'stock') {
           cardRightMeta = `<span class="card-tap-hint">Tap to count</span>`;
         } else if (state.mode === 'order') {
           cardRightMeta = `<span class="card-tap-hint">Tap to order</span>`;
         }
-
-        const rowDescExtra = orderQty > 0
-          ? ` <span class="order-qty-pill" style="margin-left:6px;">Order: ${orderQty.toLocaleString()}</span>`
-          : '';
 
         cardsHtml.push(`
           <article class="product-card${cardStateCls}" data-idx="${p.idx}">
@@ -3727,6 +4059,7 @@
       state.query = '';
       state.category = '';
       state.switchedFromCat = '';
+      state.stockFilter = 'all';
       state.sortManual = false;
       state.visibleCount = PAGE_SIZE;
       searchInput.value = '';
@@ -3788,23 +4121,55 @@
     }, { passive: true });
 
     // Number Pad Modal (Stock Take & Order Taking)
+    function setNumpadOp(op) {
+      numpadState.op = op === 'add' ? 'add' : 'set';
+      numpadOpSetBtn.setAttribute('aria-pressed', String(numpadState.op === 'set'));
+      numpadOpAddBtn.setAttribute('aria-pressed', String(numpadState.op === 'add'));
+      if (numpadState.idx === null) return;
+      const p = PRODUCTS[numpadState.idx];
+      const existing = stockCounts.get(numpadState.idx);
+      if (numpadState.op === 'add') {
+        numpadState.inputStr = '0';
+        numpadState.fresh = true;
+        numpadSaveBtn.textContent = 'Add to Count';
+      } else {
+        const currentCount = existing ? existing.qty : p.baseQty;
+        numpadState.inputStr = String(Math.max(0, Math.round(currentCount)));
+        numpadState.fresh = true;
+        numpadSaveBtn.textContent = 'Save Count';
+      }
+      updateNumpadDisplay();
+    }
+
     function openNumpad(idx) {
       const p = PRODUCTS[idx];
       if (!p) return;
       numpadState.idx = idx;
       numpadState.fresh = true;
+      numpadState.op = 'set';
 
       numpadCode.textContent = p.code;
       numpadDesc.textContent = p.desc;
 
       if (state.mode === 'stock') {
-        const currentCount = stockEdits.has(idx) ? stockEdits.get(idx) : p.baseQty;
+        const existing = stockCounts.get(idx);
+        const currentCount = existing ? existing.qty : p.baseQty;
         numpadState.inputStr = String(Math.max(0, Math.round(currentCount)));
         numpadModeTag.textContent = 'Stock Take Count';
-        numpadMeta.textContent = `Current Sage stock: ${p.baseQty.toLocaleString()}`;
+        numpadOpSetBtn.setAttribute('aria-pressed', 'true');
+        numpadOpAddBtn.setAttribute('aria-pressed', 'false');
+        numpadMatchBtn.textContent = `✓ Matches Sage (${p.baseQty.toLocaleString()})`;
+
+        if (existing) {
+          const who = existing.by ? ` by ${existing.by}` : '';
+          const statusWord = existing.status === 'synced' ? 'Synced' : 'Counted';
+          numpadMeta.textContent = `Sage: ${p.baseQty.toLocaleString()} · ${statusWord}: ${existing.qty.toLocaleString()}${who}`;
+        } else {
+          numpadMeta.textContent = `Current Sage stock: ${p.baseQty.toLocaleString()} · Uncounted`;
+        }
         numpadSaveBtn.textContent = 'Save Count';
-        numpadRemoveBtn.textContent = 'Reset';
-        numpadRemoveBtn.style.display = stockEdits.has(idx) ? '' : 'none';
+        numpadRemoveBtn.textContent = 'Uncount';
+        numpadRemoveBtn.style.display = existing ? '' : 'none';
       } else if (state.mode === 'order') {
         const existingQty = orderLines.get(idx) || 0;
         numpadState.inputStr = existingQty > 0 ? String(existingQty) : '1';
@@ -3831,13 +4196,24 @@
       const p = numpadState.idx !== null ? PRODUCTS[numpadState.idx] : null;
       if (!p) return;
       const val = numpadState.inputStr === '' ? 0 : parseInt(numpadState.inputStr, 10);
-      numpadValue.textContent = val.toLocaleString();
+      numpadValue.textContent = (state.mode === 'stock' && numpadState.op === 'add')
+        ? `+${val.toLocaleString()}`
+        : val.toLocaleString();
       numpadSub.className = 'numpad-sub';
 
       if (state.mode === 'stock') {
-        const diff = val - p.baseQty;
-        if (diff === 0) {
-          numpadSub.textContent = 'Matches Sage stock';
+        const existing = stockCounts.get(p.idx);
+        const baseForAdd = existing ? existing.qty : 0;
+        const targetQty = numpadState.op === 'add' ? (baseForAdd + val) : val;
+        const diff = targetQty - p.baseQty;
+
+        if (numpadState.op === 'add') {
+          numpadSub.textContent = `${baseForAdd.toLocaleString()} + ${val.toLocaleString()} = ${targetQty.toLocaleString()} total`;
+          if (diff > 0) numpadSub.classList.add('diff-pos');
+          else if (diff < 0) numpadSub.classList.add('diff-neg');
+        } else if (diff === 0) {
+          numpadSub.textContent = 'Matches Sage stock (marks as Counted)';
+          numpadSub.classList.add('diff-pos');
         } else if (diff > 0) {
           numpadSub.textContent = `+${diff.toLocaleString()} vs Sage (${p.baseQty.toLocaleString()})`;
           numpadSub.classList.add('diff-pos');
@@ -3883,6 +4259,26 @@
       updateNumpadDisplay();
     }
 
+    function recordStockCount(idx, finalQty) {
+      const p = PRODUCTS[idx];
+      if (!p) return;
+      const by = (counterNameInput ? counterNameInput.value : '').trim();
+      stockCounts.set(idx, {
+        qty: finalQty,
+        status: 'pending',
+        by,
+        countedAt: new Date().toISOString(),
+      });
+      p.qty = finalQty;
+      if (finalQty === p.baseQty) {
+        showToast(`✓ ${p.code} counted (matches Sage: ${p.baseQty})`);
+      } else {
+        const diff = finalQty - p.baseQty;
+        const sign = diff > 0 ? '+' : '';
+        showToast(`✓ ${p.code}: ${p.baseQty} → ${finalQty} (${sign}${diff})`);
+      }
+    }
+
     function saveNumpad() {
       const idx = numpadState.idx;
       if (idx === null) return;
@@ -3890,15 +4286,11 @@
       const val = numpadState.inputStr === '' ? 0 : parseInt(numpadState.inputStr, 10);
 
       if (state.mode === 'stock') {
-        if (val === p.baseQty) {
-          stockEdits.delete(idx);
-          p.qty = p.baseQty;
-          showToast(`${p.code} matches Sage (${p.baseQty})`);
-        } else {
-          stockEdits.set(idx, val);
-          p.qty = val;
-          showToast(`Updated ${p.code}: ${p.baseQty} → ${val}`);
-        }
+        const existing = stockCounts.get(idx);
+        const finalQty = numpadState.op === 'add'
+          ? (existing ? existing.qty : 0) + val
+          : val;
+        recordStockCount(idx, finalQty);
       } else if (state.mode === 'order') {
         if (val <= 0) {
           orderLines.delete(idx);
@@ -3916,14 +4308,26 @@
       }
     }
 
+    function markMatchesSage() {
+      const idx = numpadState.idx;
+      if (idx === null || state.mode !== 'stock') return;
+      const p = PRODUCTS[idx];
+      recordStockCount(idx, p.baseQty);
+      closeNumpad();
+      render();
+      if (reviewOverlay.classList.contains('open')) {
+        renderReview();
+      }
+    }
+
     function removeFromNumpad() {
       const idx = numpadState.idx;
       if (idx === null) return;
       const p = PRODUCTS[idx];
       if (state.mode === 'stock') {
-        stockEdits.delete(idx);
+        stockCounts.delete(idx);
         p.qty = p.baseQty;
-        showToast(`Reset ${p.code} to Sage stock (${p.baseQty})`);
+        showToast(`Marked ${p.code} as uncounted`);
       } else if (state.mode === 'order') {
         orderLines.delete(idx);
         showToast(`Removed ${p.code} from order`);
@@ -3945,14 +4349,54 @@
       if (reviewOverlay) reviewOverlay.classList.remove('open');
     }
 
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function downloadStockCsv() {
+      if (stockCounts.size === 0) return;
+      const rows = [['Item Code', 'Description', 'Sage Qty', 'Counted Qty', 'Variance', 'Status', 'Counted By', 'Counted At']];
+      for (const [idx, entry] of stockCounts.entries()) {
+        const p = PRODUCTS[idx];
+        if (!p) continue;
+        const diff = entry.qty - p.baseQty;
+        rows.push([
+          p.code,
+          p.desc,
+          p.baseQty,
+          entry.qty,
+          diff,
+          entry.status === 'synced' ? 'Synced' : (diff === 0 ? 'Matched' : 'Changed'),
+          entry.by || '',
+          entry.countedAt || '',
+        ]);
+      }
+      const csv = rows.map((r) => r.map(csvEscape).join(',')).join('\r\n') + '\r\n';
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `stock_take_${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded stock_take_${today}.csv`);
+    }
+
     function buildSummaryText() {
       if (state.mode === 'stock') {
-        const lines = ['STOCK TAKE MOCKUP SUMMARY'];
-        for (const [idx, newQty] of stockEdits.entries()) {
+        const st = getStockStats();
+        const lines = [`STOCK TAKE SUMMARY (${st.counted}/${st.total} counted, ${st.changed} changed)`];
+        for (const [idx, entry] of stockCounts.entries()) {
           const p = PRODUCTS[idx];
-          const diff = newQty - p.baseQty;
+          const diff = entry.qty - p.baseQty;
           const sign = diff > 0 ? '+' : '';
-          lines.push(`${p.code} | ${p.desc} | Sage: ${p.baseQty} -> Count: ${newQty} (${sign}${diff})`);
+          const diffStr = diff === 0 ? 'matches Sage' : `${sign}${diff}`;
+          const byStr = entry.by ? ` [${entry.by}]` : '';
+          lines.push(`${p.code} | ${p.desc} | Sage: ${p.baseQty} -> Counted: ${entry.qty} (${diffStr})${byStr}`);
         }
         return lines.join('\n');
       }
@@ -3980,39 +4424,60 @@
 
     function renderReview() {
       if (state.mode === 'stock') {
-        reviewTitle.textContent = `Stock Take Changes (${stockEdits.size})`;
-        reviewNote.textContent = 'Mockup only — nothing is sent to Sage yet, and changes clear on each login.';
+        const st = getStockStats();
+        reviewTitle.textContent = `Stock Take Summary (${st.counted} counted)`;
+        reviewNote.textContent = 'Mockup preview — no data is stored locally or sent to Sage yet. Next step connects shared multi-person sheet + daily Sage push.';
         orderCustomerFields.style.display = 'none';
-        reviewSubmitBtn.textContent = 'Push to Sage (Mockup)';
+        reviewCsvBtn.style.display = '';
+        reviewSubmitBtn.textContent = st.pending > 0 ? `Push ${st.pending} to Sage (Mockup)` : 'All Synced (Mockup)';
 
-        if (stockEdits.size === 0) {
-          reviewList.innerHTML = '<div class="review-note">No stock changes recorded yet. Tap any product to count it.</div>';
+        if (stockCounts.size === 0) {
+          reviewList.innerHTML = '<div class="review-note">No items counted yet. Tap any product to mark it counted.</div>';
           reviewTotals.innerHTML = '';
           reviewSubmitBtn.disabled = true;
           reviewCopyBtn.disabled = true;
+          reviewCsvBtn.disabled = true;
           return;
         }
-        reviewSubmitBtn.disabled = false;
+        reviewSubmitBtn.disabled = st.pending === 0;
         reviewCopyBtn.disabled = false;
+        reviewCsvBtn.disabled = false;
+
+        // Show changed items first, then confirmed matches
+        const entries = Array.from(stockCounts.entries()).sort((a, b) => {
+          const pa = PRODUCTS[a[0]], pb = PRODUCTS[b[0]];
+          const da = a[1].qty !== pa.baseQty ? 0 : 1;
+          const db = b[1].qty !== pb.baseQty ? 0 : 1;
+          if (da !== db) return da - db;
+          return compareCode(pa, pb);
+        });
 
         let netDiff = 0;
         const html = [];
-        for (const [idx, newQty] of stockEdits.entries()) {
+        for (const [idx, entry] of entries) {
           const p = PRODUCTS[idx];
-          const diff = newQty - p.baseQty;
+          const diff = entry.qty - p.baseQty;
           netDiff += diff;
           const sign = diff > 0 ? '+' : '';
+          const badgeText = diff === 0
+            ? `✓ ${entry.qty} (Matches)`
+            : `${p.baseQty} → ${entry.qty} (${sign}${diff})`;
+          const metaSub = [
+            entry.status === 'synced' ? 'Synced' : 'Pending',
+            entry.by ? `by ${escapeHtml(entry.by)}` : '',
+          ].filter(Boolean).join(' · ');
+
           html.push(`
             <div class="review-item">
               <div class="review-item-info">
-                <div class="review-item-code">${escapeHtml(p.code)}</div>
+                <div class="review-item-code">${escapeHtml(p.code)} <span style="font-family:var(--font-sans);font-weight:600;color:var(--ink-muted);margin-left:6px;">${metaSub}</span></div>
                 <div class="review-item-desc">${escapeHtml(p.desc)}</div>
               </div>
               <div class="review-item-right">
                 <button type="button" class="review-qty-btn" data-edit-idx="${idx}" title="Edit count">
-                  ${p.baseQty} → ${newQty} (${sign}${diff})
+                  ${badgeText}
                 </button>
-                <button type="button" class="review-remove-btn" data-remove-idx="${idx}" aria-label="Undo">&times;</button>
+                <button type="button" class="review-remove-btn" data-remove-idx="${idx}" aria-label="Mark uncounted">&times;</button>
               </div>
             </div>
           `);
@@ -4020,13 +4485,15 @@
         reviewList.innerHTML = html.join('');
         const netSign = netDiff > 0 ? '+' : '';
         reviewTotals.innerHTML = `
-          <div class="review-total-row"><span>Items adjusted</span><span>${stockEdits.size}</span></div>
+          <div class="review-total-row"><span>Counted / Remaining</span><span>${st.counted.toLocaleString()} / ${st.uncounted.toLocaleString()}</span></div>
+          <div class="review-total-row"><span>Matched Sage / Changed</span><span>${(st.counted - st.changed).toLocaleString()} / ${st.changed.toLocaleString()}</span></div>
           <div class="review-total-row grand"><span>Net stock variance</span><span>${netSign}${netDiff.toLocaleString()} units</span></div>
         `;
       } else if (state.mode === 'order') {
         reviewTitle.textContent = `Current Order (${orderLines.size})`;
         reviewNote.textContent = 'Salesman order mockup — clears automatically on each login.';
         orderCustomerFields.style.display = 'grid';
+        reviewCsvBtn.style.display = 'none';
         reviewSubmitBtn.textContent = 'Submit Order (Mockup)';
 
         if (orderLines.size === 0) {
@@ -4076,6 +4543,15 @@
       }
     }
 
+    // Stock Take filter pills (All / Uncounted / Counted / Changed)
+    stockFilterGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('.stock-filter-btn[data-sfilter]');
+      if (!btn || state.mode !== 'stock') return;
+      state.stockFilter = btn.dataset.sfilter;
+      state.visibleCount = PAGE_SIZE;
+      render();
+    });
+
     // Card & table row taps open Number Pad in Stock Take / Order Taking modes
     cardList.addEventListener('click', (e) => {
       if (state.mode !== 'stock' && state.mode !== 'order') return;
@@ -4097,6 +4573,9 @@
       handleNumpadKey(btn.dataset.key);
     });
 
+    numpadMatchBtn.addEventListener('click', markMatchesSage);
+    numpadOpSetBtn.addEventListener('click', () => setNumpadOp('set'));
+    numpadOpAddBtn.addEventListener('click', () => setNumpadOp('add'));
     numpadSaveBtn.addEventListener('click', saveNumpad);
     numpadCancelBtn.addEventListener('click', closeNumpad);
     numpadCloseBtn.addEventListener('click', closeNumpad);
@@ -4122,7 +4601,7 @@
         const idx = Number(remBtn.dataset.removeIdx);
         const p = PRODUCTS[idx];
         if (state.mode === 'stock') {
-          stockEdits.delete(idx);
+          stockCounts.delete(idx);
           if (p) p.qty = p.baseQty;
         } else if (state.mode === 'order') {
           orderLines.delete(idx);
@@ -4135,8 +4614,10 @@
     reviewClearBtn.addEventListener('click', () => {
       resetMockupSession();
       render();
-      showToast(state.mode === 'stock' ? 'Cleared all stock take changes' : 'Cleared order');
+      showToast(state.mode === 'stock' ? 'Cleared all stock take counts' : 'Cleared order');
     });
+
+    reviewCsvBtn.addEventListener('click', downloadStockCsv);
 
     reviewCopyBtn.addEventListener('click', () => {
       const text = buildSummaryText();
@@ -4151,7 +4632,19 @@
 
     reviewSubmitBtn.addEventListener('click', () => {
       if (state.mode === 'stock') {
-        showToast(`Mockup only — ${stockEdits.size} stock adjustment(s) ready for Sage`);
+        let pushed = 0;
+        let adjusted = 0;
+        for (const [idx, entry] of stockCounts.entries()) {
+          if (entry.status === 'pending') {
+            entry.status = 'synced';
+            pushed++;
+            const p = PRODUCTS[idx];
+            if (p && entry.qty !== p.baseQty) adjusted++;
+          }
+        }
+        render();
+        renderReview();
+        showToast(`Mockup push complete: ${pushed} counted (${adjusted} adjusted) marked Synced`);
       } else {
         const customer = (orderCustomerInput.value || '').trim();
         const who = customer ? ` for ${customer}` : '';

@@ -3221,7 +3221,7 @@
         modeSummaryText.textContent = `${st.counted.toLocaleString()} / ${st.total.toLocaleString()} counted` +
           (st.changed > 0 ? ` · ${st.changed} changed` : '');
         modeReviewBtn.textContent = stockSyncConfig
-          ? `Pending (${st.activeCount})`
+          ? `Review & Push (${st.activeCount})`
           : `Review (${st.activeCount})`;
         modeReviewBtn.disabled = st.activeCount === 0;
 
@@ -4875,12 +4875,14 @@
           ? `Pending Push to Sage (${st.activeCount})`
           : `Stock Take Summary (${st.activeCount} counted)`;
         reviewNote.textContent = stockSyncConfig
-          ? 'Counts sync live to the shared Stock Take sheet across all staff phones. Daily Push to Sage logs all changes to Push Log and clears pending counts.'
+          ? 'Counts sync live across all staff phones. Auto-push runs Mon–Fri at 7:00 PM, or tap Push to Sage Now below. Pushed counts log to Push Log and clear automatically.'
           : 'Mockup preview — no data is stored locally or sent to Sage yet. Connect Google Sheet secrets to enable live multi-person sync.';
         orderCustomerFields.style.display = 'none';
         reviewCopyBtn.style.display = 'none';
-        reviewSubmitBtn.style.display = stockSyncConfig ? 'none' : '';
-        reviewSubmitBtn.textContent = st.pending > 0 ? `Push ${st.pending} to Sage (Mockup)` : 'All Synced (Mockup)';
+        reviewSubmitBtn.style.display = '';
+        reviewSubmitBtn.textContent = stockSyncConfig
+          ? `Push ${st.activeCount} to Sage Now`
+          : (st.pending > 0 ? `Push ${st.pending} to Sage (Mockup)` : 'All Synced (Mockup)');
 
         if (stockCounts.size === 0) {
           reviewList.innerHTML = '<div class="review-note">No pending counts waiting to push. Tap any product to count it.</div>';
@@ -4888,7 +4890,7 @@
           reviewSubmitBtn.disabled = true;
           return;
         }
-        reviewSubmitBtn.disabled = st.pending === 0;
+        reviewSubmitBtn.disabled = stockSyncConfig ? st.activeCount === 0 : st.pending === 0;
 
         // Show changed items first, then confirmed matches
         const entries = Array.from(stockCounts.entries()).sort((a, b) => {
@@ -5101,8 +5103,35 @@
       }
     });
 
-    reviewSubmitBtn.addEventListener('click', () => {
+    reviewSubmitBtn.addEventListener('click', async () => {
       if (state.mode === 'stock') {
+        if (stockSyncConfig) {
+          const count = stockCounts.size;
+          if (count === 0) return;
+          if (!window.confirm(`Push ${count} pending count${count === 1 ? '' : 's'} to Sage now?\n\nSage stock will be updated (accounting for any same-day sales), changes logged to Push Log, and Active Counts will clear.`)) {
+            return;
+          }
+          reviewSubmitBtn.disabled = true;
+          reviewSubmitBtn.textContent = 'Starting Push…';
+          const ok = await postLiveStockAction(
+            { action: 'trigger_push' },
+            'Could not trigger Sage push — check GH_DISPATCH_TOKEN in Apps Script'
+          );
+          if (ok) {
+            closeReview();
+            showToast('Push to Sage started! Counts will clear automatically in ~30–45s.');
+            for (const ms of [15000, 30000, 45000, 65000]) {
+              setTimeout(() => {
+                if (state.mode === 'stock' && stockSyncConfig) {
+                  fetchLiveStockCounts({ silent: true });
+                }
+              }, ms);
+            }
+          } else {
+            renderReview();
+          }
+          return;
+        }
         let pushed = 0;
         let adjusted = 0;
         for (const [idx, entry] of stockCounts.entries()) {

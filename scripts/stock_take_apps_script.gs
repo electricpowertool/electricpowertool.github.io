@@ -309,6 +309,41 @@ function doPost(e) {
       });
     }
 
+    if (action === 'trigger_push') {
+      const ghToken = (PropertiesService.getScriptProperties().getProperty('GH_DISPATCH_TOKEN') || '').trim();
+      if (!ghToken) {
+        return jsonOut_({
+          ok: false,
+          error: 'GH_DISPATCH_TOKEN is not set in Apps Script Properties yet.',
+        });
+      }
+      const url = 'https://api.github.com/repos/electricpowertool/electricpowertool.github.io/actions/workflows/push-sage.yml/dispatches';
+      const resp = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        headers: {
+          Authorization: 'Bearer ' + ghToken,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'EPT-Stock-Take-AppsScript',
+        },
+        payload: JSON.stringify({ ref: 'main' }),
+        muteHttpExceptions: true,
+      });
+      const code = resp.getResponseCode();
+      if (code === 204 || code === 200) {
+        return jsonOut_({
+          ok: true,
+          message: 'Push to Sage started',
+          serverTime: new Date().toISOString(),
+        });
+      }
+      return jsonOut_({
+        ok: false,
+        error: 'GitHub dispatch failed (HTTP ' + code + '): ' + resp.getContentText().slice(0, 200),
+      });
+    }
+
     return jsonOut_({ ok: false, error: 'Unknown action: ' + action });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err && err.message ? err.message : err) });

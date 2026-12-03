@@ -1,0 +1,66 @@
+name: Push Stock Take to Sage
+
+on:
+  schedule:
+    # Mon-Fri at 7:07 PM UTC (7:07 PM Ireland GMT in Dec/Jan; off-peak minute for reliable cron firing)
+    - cron: "7 19 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Calculate adjustments without posting to Sage or clearing Active Counts"
+        required: false
+        default: false
+        type: boolean
+
+# Share concurrency group with sync-sage.yml so Sage refresh tokens never collide.
+concurrency:
+  group: sage-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Push pending stock take counts to Sage Accounting Ireland
+        env:
+          SAGE_CLIENT_ID: ${{ secrets.SAGE_CLIENT_ID }}
+          SAGE_CLIENT_SECRET: ${{ secrets.SAGE_CLIENT_SECRET }}
+          SAGE_REFRESH_TOKEN: ${{ secrets.SAGE_REFRESH_TOKEN }}
+          SAGE_BUSINESS_ID: ${{ secrets.SAGE_BUSINESS_ID }}
+          GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+          STOCK_SYNC_URL: ${{ secrets.STOCK_SYNC_URL }}
+          STOCK_SYNC_TOKEN: ${{ secrets.STOCK_SYNC_TOKEN }}
+          CATALOG_TITLE: ${{ vars.CATALOG_TITLE }}
+          CATALOG_VIEW_CODE: ${{ vars.CATALOG_VIEW_CODE }}
+          CATALOG_PRICE_CODE: ${{ vars.CATALOG_PRICE_CODE }}
+          CATALOG_STOCK_CODE: ${{ vars.CATALOG_STOCK_CODE }}
+          CATALOG_ORDER_CODE: ${{ vars.CATALOG_ORDER_CODE }}
+        run: |
+          ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="--dry-run"
+          fi
+          python3 scripts/push_stock_to_sage.py $ARGS
+
+      - name: Commit and publish updated catalogue (if stock changed)
+        run: |
+          if [ -z "$(git status --porcelain -- index.html .data-fingerprint)" ]; then
+            echo "No catalogue changes to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html .data-fingerprint
+          git commit -m "Update stock catalogue after Stock Take push ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          git push

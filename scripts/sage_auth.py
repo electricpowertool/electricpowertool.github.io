@@ -47,7 +47,7 @@ def main() -> None:
             "response_type": "code",
             "client_id": client_id,
             "redirect_uri": REDIRECT_URI,
-            "scope": "readonly",
+            "scope": "full_access",
             "country": "ie",
             "state": state,
         }

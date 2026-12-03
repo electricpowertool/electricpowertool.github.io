@@ -1250,6 +1250,75 @@
       transform: none;
     }
 
+    body.mode-stock.stock-live .mode-pill {
+      background: #15803d;
+      color: #ffffff;
+    }
+
+    .stock-sync-btn {
+      display: none;
+      appearance: none;
+      border: 1px solid var(--brand-border);
+      border-radius: 9px;
+      background: #ffffff;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 11px;
+      cursor: pointer;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+    }
+
+    body.mode-stock.stock-live .stock-sync-btn {
+      display: inline-flex;
+    }
+
+    .stock-sync-btn:hover {
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .stock-sync-btn.sync-busy {
+      opacity: 0.65;
+    }
+
+    .stock-sync-btn.sync-error {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: var(--danger);
+    }
+
+    .stock-report-btn {
+      display: none;
+      appearance: none;
+      border: 1px solid var(--brand-border);
+      border-radius: 9px;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      cursor: pointer;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    body.mode-stock .stock-report-btn {
+      display: inline-flex;
+    }
+
+    .stock-report-btn:hover {
+      border-color: var(--accent);
+      background: #fffbeb;
+    }
+
     .counter-name-input {
       height: 32px;
       width: 128px;
@@ -2026,6 +2095,8 @@
         </div>
         <div class="mode-bar-right">
           <span id="modeSummaryText" class="mode-summary-text">0 counted</span>
+          <button type="button" id="stockRefreshBtn" class="stock-sync-btn" title="Refresh shared counts">↻ Synced</button>
+          <button type="button" id="stockReportBtn" class="stock-report-btn" title="Sage accuracy &amp; corrections report">Accuracy Report</button>
           <button type="button" id="modeReviewBtn" class="mode-action-btn" disabled>Review Counted</button>
         </div>
       </div>
@@ -2237,6 +2308,7 @@
       <div class="review-footer">
         <button type="button" id="reviewClearBtn" class="numpad-btn-secondary">Clear All</button>
         <button type="button" id="reviewCopyBtn" class="numpad-btn-secondary">Copy Summary</button>
+        <button type="button" id="reviewReportCsvBtn" class="numpad-btn-primary" style="display: none;">Download Report CSV</button>
         <button type="button" id="reviewSubmitBtn" class="numpad-btn-primary">Push to Sage (Mockup)</button>
       </div>
     </div>
@@ -2254,6 +2326,7 @@
     const ORDER_CODE_HASH = '__ORDER_HASH__';
     const WRAPPED_PRICE_KEY = '__WRAPPED_PRICE_KEY__';
     const ENCRYPTED_PRICES = '__ENCRYPTED_PRICES__';
+    const ENCRYPTED_STOCK_CONFIG = '__ENCRYPTED_STOCK_CONFIG__';
     const KEY_ROUNDS = 5000;
     const ACCESS_STORAGE_KEY = 'ept_cat_access_v1';
 
@@ -2543,6 +2616,11 @@
       };
     });
 
+    const codeToIdx = new Map();
+    for (let i = 0; i < PRODUCTS.length; i++) {
+      codeToIdx.set(PRODUCTS[i].code, i);
+    }
+
     function parseImperialVal(str) {
       const m = (str || '').trim().match(/^(\d+)\s+(\d+)\/(\d+)$/);
       if (m) return Number(m[1]) + Number(m[2]) / Number(m[3]);
@@ -2683,11 +2761,17 @@
       categoriesExpanded: false
     };
 
-    // Session-only mockup stores (no localStorage — cleared automatically on every login / reload)
+    // Session-only stores (no localStorage — Stock Take syncs live with shared Google Sheet when configured)
     const stockCounts = new Map(); // product idx -> { qty, status: 'pending'|'synced', by, countedAt }
+    const lastPushedCounts = new Map(); // product idx -> { pushedAt, sageBefore, countedQty, adjustment, sageAfter, by }
     const orderLines = new Map(); // product idx -> order qty
     const numpadState = { idx: null, inputStr: '', fresh: true, op: 'set' };
     let toastTimer = null;
+    let stockSyncConfig = null; // { url, token } decrypted in memory for EPT500 only
+    let stockPollTimer = null;
+    let stockInFlight = 0;
+    let reviewView = 'counts'; // 'counts' | 'report'
+    let lastReportRows = [];
 
     // Elements
     const authOverlay = document.getElementById('authOverlay');
@@ -2701,6 +2785,8 @@
     const counterNameInput = document.getElementById('counterNameInput');
     const modeHint = document.getElementById('modeHint');
     const modeSummaryText = document.getElementById('modeSummaryText');
+    const stockRefreshBtn = document.getElementById('stockRefreshBtn');
+    const stockReportBtn = document.getElementById('stockReportBtn');
     const modeReviewBtn = document.getElementById('modeReviewBtn');
     const stockFilterGroup = document.getElementById('stockFilterGroup');
     const sfCountAll = document.getElementById('sfCountAll');
@@ -2758,6 +2844,7 @@
     const reviewCloseBtn = document.getElementById('reviewCloseBtn');
     const reviewClearBtn = document.getElementById('reviewClearBtn');
     const reviewCopyBtn = document.getElementById('reviewCopyBtn');
+    const reviewReportCsvBtn = document.getElementById('reviewReportCsvBtn');
     const reviewSubmitBtn = document.getElementById('reviewSubmitBtn');
     const toastEl = document.getElementById('toast');
 
@@ -2877,8 +2964,8 @@
       return bytesToHex(sha256Bytes(concatBytes(utf8Bytes('VERIFY:'), keyBytes)));
     }
 
-    function decryptPrices(keyBytes) {
-      const cipher = base64ToBytes(ENCRYPTED_PRICES);
+    function decryptJson(b64, keyBytes) {
+      const cipher = base64ToBytes(b64);
       const plain = new Uint8Array(cipher.length);
       const idxBuf = new Uint8Array(4);
       const idxDv = new DataView(idxBuf.buffer);
@@ -2894,7 +2981,7 @@
       }
 
       if (plain.length < 17) {
-        throw new Error('Corrupted price payload');
+        throw new Error('Corrupted encrypted payload');
       }
 
       const mac = plain.slice(0, 16);
@@ -2902,10 +2989,27 @@
       const expectedMac = sha256Bytes(concatBytes(utf8Bytes('MAC:'), body)).slice(0, 16);
       for (let i = 0; i < 16; i++) {
         if (mac[i] !== expectedMac[i]) {
-          throw new Error('Price decryption check failed');
+          throw new Error('Decryption check failed');
         }
       }
       return JSON.parse(utf8Decoder.decode(body));
+    }
+
+    function decryptPrices(keyBytes) {
+      return decryptJson(ENCRYPTED_PRICES, keyBytes);
+    }
+
+    function decryptStockConfig(keyBytes) {
+      if (!ENCRYPTED_STOCK_CONFIG || ENCRYPTED_STOCK_CONFIG.startsWith('__')) {
+        return null;
+      }
+      try {
+        const cfg = decryptJson(ENCRYPTED_STOCK_CONFIG, keyBytes);
+        if (cfg && typeof cfg.url === 'string' && cfg.url.trim() && typeof cfg.token === 'string' && cfg.token.trim()) {
+          return { url: cfg.url.trim(), token: cfg.token.trim() };
+        }
+      } catch {}
+      return null;
     }
 
     function unwrapPriceKey(wrappingKeyBytes) {
@@ -2928,8 +3032,149 @@
       }, 2600);
     }
 
+    function setStockSyncUI(status) {
+      if (!stockRefreshBtn) return;
+      stockRefreshBtn.classList.remove('sync-busy', 'sync-error');
+      if (status === 'syncing') {
+        stockRefreshBtn.textContent = '↻ Syncing…';
+        stockRefreshBtn.classList.add('sync-busy');
+      } else if (status === 'error') {
+        stockRefreshBtn.textContent = '⚠ Retry Sync';
+        stockRefreshBtn.classList.add('sync-error');
+      } else {
+        stockRefreshBtn.textContent = '↻ Synced';
+      }
+    }
+
+    function stopStockPolling() {
+      if (stockPollTimer) {
+        clearInterval(stockPollTimer);
+        stockPollTimer = null;
+      }
+    }
+
+    function startStockPolling() {
+      stopStockPolling();
+      if (!stockSyncConfig) return;
+      stockPollTimer = setInterval(() => {
+        if (state.mode !== 'stock' || !stockSyncConfig) return;
+        if (document.hidden || stockInFlight > 0) return;
+        if (numpadOverlay && numpadOverlay.classList.contains('open')) return;
+        fetchLiveStockCounts({ silent: true });
+      }, 10000);
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' });
+      } catch {
+        return '';
+      }
+    }
+
+    function applyRemoteStockCounts(remoteCounts, remoteLastPushed) {
+      stockCounts.clear();
+      lastPushedCounts.clear();
+      for (let i = 0; i < PRODUCTS.length; i++) {
+        PRODUCTS[i].qty = PRODUCTS[i].baseQty;
+      }
+      if (remoteLastPushed && typeof remoteLastPushed === 'object') {
+        for (const [code, rec] of Object.entries(remoteLastPushed)) {
+          const idx = codeToIdx.get(code);
+          if (idx === undefined || !rec) continue;
+          lastPushedCounts.set(idx, {
+            pushedAt: String(rec.pushedAt || ''),
+            sageBefore: Number(rec.sageBefore) || 0,
+            countedQty: Number(rec.countedQty) || 0,
+            adjustment: Number(rec.adjustment) || 0,
+            sageAfter: Number(rec.sageAfter) || 0,
+            by: String(rec.by || ''),
+          });
+        }
+      }
+      if (remoteCounts && typeof remoteCounts === 'object') {
+        for (const [code, rec] of Object.entries(remoteCounts)) {
+          const idx = codeToIdx.get(code);
+          if (idx === undefined || !rec) continue;
+          const qty = Number(rec.qty);
+          if (Number.isNaN(qty)) continue;
+          stockCounts.set(idx, {
+            qty,
+            status: rec.status === 'synced' ? 'synced' : 'pending',
+            by: String(rec.by || ''),
+            countedAt: String(rec.countedAt || ''),
+          });
+          PRODUCTS[idx].qty = qty;
+        }
+      }
+    }
+
+    async function fetchLiveStockCounts({ silent = false } = {}) {
+      if (!stockSyncConfig) return;
+      const cfg = stockSyncConfig;
+      if (!silent) setStockSyncUI('syncing');
+      try {
+        const sep = cfg.url.includes('?') ? '&' : '?';
+        const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}`, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Sync failed');
+        // Ignore stale response if user switched modes or a write started while fetching
+        if (state.mode !== 'stock' || stockSyncConfig !== cfg || stockInFlight > 0) return;
+        applyRemoteStockCounts(data.counts, data.lastPushed);
+        setStockSyncUI('synced');
+        render();
+        if (reviewOverlay && reviewOverlay.classList.contains('open') && reviewView === 'counts') {
+          renderReview();
+        }
+      } catch (err) {
+        if (state.mode !== 'stock' || stockSyncConfig !== cfg) return;
+        setStockSyncUI('error');
+        if (!silent) {
+          showToast('Could not load shared counts — tap Retry Sync');
+        }
+      }
+    }
+
+    async function postLiveStockAction(payload, errorMsg) {
+      if (!stockSyncConfig) return true;
+      const cfg = stockSyncConfig;
+      stockInFlight++;
+      setStockSyncUI('syncing');
+      try {
+        const resp = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...payload, token: cfg.token }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Save failed');
+        if (state.mode === 'stock' && stockSyncConfig === cfg) {
+          setStockSyncUI('synced');
+        }
+        return true;
+      } catch (err) {
+        if (state.mode === 'stock' && stockSyncConfig === cfg) {
+          setStockSyncUI('error');
+          showToast(errorMsg || 'Sync failed — refreshing shared counts');
+          fetchLiveStockCounts({ silent: true });
+        }
+        return false;
+      } finally {
+        stockInFlight = Math.max(0, stockInFlight - 1);
+      }
+    }
+
     function resetMockupSession() {
       stockCounts.clear();
+      lastPushedCounts.clear();
       orderLines.clear();
       state.stockFilter = 'all';
       for (let i = 0; i < PRODUCTS.length; i++) {
@@ -2943,30 +3188,42 @@
 
     function getStockStats() {
       const total = PRODUCTS.length;
-      const counted = stockCounts.size;
-      const uncounted = total - counted;
+      let counted = 0;
       let changed = 0;
       let pending = 0;
-      for (const [idx, entry] of stockCounts.entries()) {
-        const p = PRODUCTS[idx];
-        if (p && entry.qty !== p.baseQty) changed++;
-        if (entry.status === 'pending') pending++;
+      for (let i = 0; i < PRODUCTS.length; i++) {
+        const active = stockCounts.get(i);
+        const pushed = lastPushedCounts.get(i);
+        if (active) {
+          counted++;
+          if (active.qty !== PRODUCTS[i].baseQty) changed++;
+          if (active.status === 'pending') pending++;
+        } else if (pushed) {
+          counted++;
+          if (pushed.adjustment !== 0) changed++;
+        }
       }
-      return { total, counted, uncounted, changed, pending };
+      const uncounted = total - counted;
+      return { total, counted, uncounted, changed, pending, activeCount: stockCounts.size };
     }
 
     function syncModeUI() {
       document.body.classList.toggle('mode-stock', state.mode === 'stock');
       document.body.classList.toggle('mode-order', state.mode === 'order');
+      document.body.classList.toggle('stock-live', state.mode === 'stock' && !!stockSyncConfig);
 
       if (state.mode === 'stock') {
         const st = getStockStats();
-        modePill.textContent = 'Stock Take · Mockup';
-        modeHint.textContent = 'Tap any item to count (matches Sage or enter new count)';
+        modePill.textContent = stockSyncConfig ? 'Stock Take · Live' : 'Stock Take · Mockup';
+        modeHint.textContent = stockSyncConfig
+          ? 'Shared live across all staff phones · Tap any item to count'
+          : 'Tap any item to count (matches Sage or enter new count)';
         modeSummaryText.textContent = `${st.counted.toLocaleString()} / ${st.total.toLocaleString()} counted` +
           (st.changed > 0 ? ` · ${st.changed} changed` : '');
-        modeReviewBtn.textContent = `Review (${st.counted})`;
-        modeReviewBtn.disabled = st.counted === 0;
+        modeReviewBtn.textContent = stockSyncConfig
+          ? `Pending (${st.activeCount})`
+          : `Review (${st.activeCount})`;
+        modeReviewBtn.disabled = st.activeCount === 0;
 
         sfCountAll.textContent = st.total.toLocaleString();
         sfCountUncounted.textContent = st.uncounted.toLocaleString();
@@ -3000,6 +3257,8 @@
     }
 
     function applyAccess(mode, keyBytes) {
+      stopStockPolling();
+      stockSyncConfig = null;
       resetMockupSession();
       state.mode = mode;
 
@@ -3027,13 +3286,25 @@
         state.showPrices = false;
         document.body.classList.add('no-price-access');
       }
+
+      if (mode === 'stock') {
+        stockSyncConfig = decryptStockConfig(keyBytes);
+      }
+
       syncModeUI();
       document.body.classList.remove('locked');
       authOverlay.classList.add('hidden');
       authError.textContent = '';
+
+      if (mode === 'stock' && stockSyncConfig) {
+        fetchLiveStockCounts({ silent: false });
+        startStockPolling();
+      }
     }
 
     function lockCatalogue() {
+      stopStockPolling();
+      stockSyncConfig = null;
       try {
         localStorage.removeItem(ACCESS_STORAGE_KEY);
       } catch {}
@@ -3603,13 +3874,15 @@
 
       if (state.mode === 'stock' && state.stockFilter !== 'all') {
         if (state.stockFilter === 'uncounted') {
-          matched = matched.filter((p) => !stockCounts.has(p.idx));
+          matched = matched.filter((p) => !stockCounts.has(p.idx) && !lastPushedCounts.has(p.idx));
         } else if (state.stockFilter === 'counted') {
-          matched = matched.filter((p) => stockCounts.has(p.idx));
+          matched = matched.filter((p) => stockCounts.has(p.idx) || lastPushedCounts.has(p.idx));
         } else if (state.stockFilter === 'changed') {
           matched = matched.filter((p) => {
             const entry = stockCounts.get(p.idx);
-            return entry && entry.qty !== p.baseQty;
+            if (entry) return entry.qty !== p.baseQty;
+            const pushed = lastPushedCounts.get(p.idx);
+            return pushed && pushed.adjustment !== 0;
           });
         }
       }
@@ -3812,6 +4085,7 @@
           : `<span class="price-val">${priceObj.text}</span><span class="price-vat">${vatLabel}</span>`;
 
         const stockEntry = state.mode === 'stock' ? stockCounts.get(p.idx) : null;
+        const pushedEntry = (state.mode === 'stock' && !stockEntry) ? lastPushedCounts.get(p.idx) : null;
         const isStockCounted = Boolean(stockEntry);
         const isStockChanged = isStockCounted && stockEntry.qty !== p.baseQty;
         const isStockSynced = isStockCounted && stockEntry.status === 'synced';
@@ -3819,7 +4093,7 @@
 
         let cardStateCls = '';
         if (isStockChanged && !isStockSynced) cardStateCls = ' is-edited';
-        else if (isStockCounted) cardStateCls = ' is-counted';
+        else if (isStockCounted || pushedEntry) cardStateCls = ' is-counted';
         else if (orderQty > 0) cardStateCls = ' is-ordered';
 
         let cardStockBadge = `<span class="stock-badge ${qtyObj.cls}">${qtyObj.mobileText}</span>`;
@@ -3854,6 +4128,14 @@
             cardRightMeta = `<span class="counted-check-pill matched">&#10003; Matches Sage${bySuffix}</span>`;
             rowDescExtra = ` <span class="counted-check-pill matched" style="margin-left:6px;">&#10003; Counted${bySuffix}</span>`;
           }
+        } else if (pushedEntry) {
+          const dStr = formatShortDate(pushedEntry.pushedAt);
+          const datePart = dStr ? ` ${escapeHtml(dStr)}` : '';
+          const qtyPart = pushedEntry.adjustment !== 0
+            ? `${pushedEntry.sageBefore.toLocaleString()}→${pushedEntry.countedQty.toLocaleString()}`
+            : `${pushedEntry.countedQty.toLocaleString()}`;
+          cardRightMeta = `<span class="counted-check-pill synced">&#10003; Pushed${datePart} (${qtyPart})</span>`;
+          rowDescExtra = ` <span class="counted-check-pill synced" style="margin-left:6px;">&#10003; Pushed${datePart} (${qtyPart})</span>`;
         } else if (state.mode === 'stock') {
           cardRightMeta = `<span class="card-tap-hint">Tap to count</span>`;
         } else if (state.mode === 'order') {
@@ -4151,6 +4433,7 @@
 
       if (state.mode === 'stock') {
         const existing = stockCounts.get(idx);
+        const pushed = lastPushedCounts.get(idx);
         const currentCount = existing ? existing.qty : p.baseQty;
         numpadState.inputStr = String(Math.max(0, Math.round(currentCount)));
         numpadModeTag.textContent = 'Stock Take Count';
@@ -4162,6 +4445,14 @@
           const who = existing.by ? ` by ${existing.by}` : '';
           const statusWord = existing.status === 'synced' ? 'Synced' : 'Counted';
           numpadMeta.textContent = `Sage: ${p.baseQty.toLocaleString()} · ${statusWord}: ${existing.qty.toLocaleString()}${who}`;
+        } else if (pushed) {
+          const dStr = formatShortDate(pushed.pushedAt);
+          const dateLabel = dStr ? ` ${dStr}` : '';
+          const who = pushed.by ? ` by ${pushed.by}` : '';
+          const changeLabel = pushed.adjustment !== 0
+            ? `${pushed.sageBefore.toLocaleString()}→${pushed.countedQty.toLocaleString()}`
+            : `matched ${pushed.countedQty.toLocaleString()}`;
+          numpadMeta.textContent = `Current Sage: ${p.baseQty.toLocaleString()} · Last pushed${dateLabel}: ${changeLabel}${who}`;
         } else {
           numpadMeta.textContent = `Current Sage stock: ${p.baseQty.toLocaleString()} · Uncounted`;
         }
@@ -4261,11 +4552,12 @@
       const p = PRODUCTS[idx];
       if (!p) return;
       const by = (counterNameInput ? counterNameInput.value : '').trim();
+      const countedAt = new Date().toISOString();
       stockCounts.set(idx, {
         qty: finalQty,
         status: 'pending',
         by,
-        countedAt: new Date().toISOString(),
+        countedAt,
       });
       p.qty = finalQty;
       if (finalQty === p.baseQty) {
@@ -4274,6 +4566,17 @@
         const diff = finalQty - p.baseQty;
         const sign = diff > 0 ? '+' : '';
         showToast(`✓ ${p.code}: ${p.baseQty} → ${finalQty} (${sign}${diff})`);
+      }
+      if (stockSyncConfig) {
+        postLiveStockAction({
+          action: 'upsert',
+          code: p.code,
+          desc: p.desc,
+          baseQty: p.baseQty,
+          qty: finalQty,
+          by,
+          countedAt,
+        }, `Failed to save ${p.code} to shared sheet`);
       }
     }
 
@@ -4301,7 +4604,7 @@
 
       closeNumpad();
       render();
-      if (reviewOverlay.classList.contains('open')) {
+      if (reviewOverlay.classList.contains('open') && reviewView === 'counts') {
         renderReview();
       }
     }
@@ -4313,7 +4616,7 @@
       recordStockCount(idx, p.baseQty);
       closeNumpad();
       render();
-      if (reviewOverlay.classList.contains('open')) {
+      if (reviewOverlay.classList.contains('open') && reviewView === 'counts') {
         renderReview();
       }
     }
@@ -4325,26 +4628,218 @@
       if (state.mode === 'stock') {
         stockCounts.delete(idx);
         p.qty = p.baseQty;
-        showToast(`Marked ${p.code} as uncounted`);
+        showToast(`Removed pending count for ${p.code}`);
+        if (stockSyncConfig) {
+          postLiveStockAction({ action: 'delete', code: p.code }, `Failed to remove ${p.code} from shared sheet`);
+        }
       } else if (state.mode === 'order') {
         orderLines.delete(idx);
         showToast(`Removed ${p.code} from order`);
       }
       closeNumpad();
       render();
-      if (reviewOverlay.classList.contains('open')) {
+      if (reviewOverlay.classList.contains('open') && reviewView === 'counts') {
         renderReview();
       }
     }
 
-    // Review / Order Summary Modal
+    // Review / Order Summary / Sage Accuracy Report Modal
     function openReview() {
+      reviewView = 'counts';
       renderReview();
       reviewOverlay.classList.add('open');
     }
 
     function closeReview() {
+      reviewView = 'counts';
       if (reviewOverlay) reviewOverlay.classList.remove('open');
+    }
+
+    async function openAccuracyReport() {
+      if (state.mode !== 'stock') return;
+      reviewView = 'report';
+      reviewTitle.textContent = 'Sage Stock Accuracy Report';
+      orderCustomerFields.style.display = 'none';
+      reviewClearBtn.style.display = 'none';
+      reviewCopyBtn.style.display = 'none';
+      reviewSubmitBtn.style.display = 'none';
+      reviewReportCsvBtn.style.display = '';
+      reviewReportCsvBtn.disabled = true;
+      reviewNote.textContent = stockSyncConfig
+        ? 'Loading Push Log and active counts from shared Stock Take sheet…'
+        : 'Preview from current session counts (live mode includes full Push Log history).';
+      reviewList.innerHTML = '';
+      reviewTotals.innerHTML = '';
+      reviewOverlay.classList.add('open');
+
+      if (!stockSyncConfig) {
+        const rows = [];
+        for (const [idx, entry] of stockCounts.entries()) {
+          const p = PRODUCTS[idx];
+          if (!p) continue;
+          rows.push({
+            date: entry.countedAt || '',
+            source: 'Active',
+            code: p.code,
+            desc: p.desc,
+            sageBefore: p.baseQty,
+            countedQty: entry.qty,
+            adjustment: entry.qty - p.baseQty,
+            by: entry.by || '',
+          });
+        }
+        renderAccuracyReport(rows);
+        return;
+      }
+
+      try {
+        const cfg = stockSyncConfig;
+        const sep = cfg.url.includes('?') ? '&' : '?';
+        const resp = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}&action=report`, {
+          method: 'GET',
+          cache: 'no-store',
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Report load failed');
+
+        const rows = [];
+        const logArr = Array.isArray(data.log) ? data.log : [];
+        for (const r of logArr) {
+          if (r.result && String(r.result).toLowerCase().includes('error')) continue;
+          rows.push({
+            date: r.pushedAt || '',
+            source: 'Pushed',
+            code: String(r.code || ''),
+            desc: String(r.desc || ''),
+            sageBefore: Number(r.sageBefore) || 0,
+            countedQty: Number(r.countedQty) || 0,
+            adjustment: Number(r.adjustment) || 0,
+            by: String(r.by || ''),
+          });
+        }
+        const activeObj = (data.counts && typeof data.counts === 'object') ? data.counts : {};
+        for (const [code, rec] of Object.entries(activeObj)) {
+          if (!rec) continue;
+          const sageBefore = Number(rec.baseQty) || 0;
+          const countedQty = Number(rec.qty) || 0;
+          rows.push({
+            date: rec.countedAt || '',
+            source: 'Pending',
+            code,
+            desc: String(rec.desc || ''),
+            sageBefore,
+            countedQty,
+            adjustment: countedQty - sageBefore,
+            by: String(rec.by || ''),
+          });
+        }
+        renderAccuracyReport(rows);
+      } catch (err) {
+        reviewNote.textContent = 'Could not load Push Log from shared sheet. Check connection and try again.';
+        reviewList.innerHTML = '';
+        reviewTotals.innerHTML = '';
+      }
+    }
+
+    function renderAccuracyReport(rows) {
+      lastReportRows = rows;
+      const totalChecked = rows.length;
+      if (totalChecked === 0) {
+        reviewNote.textContent = 'No stock counts or pushed corrections recorded yet.';
+        reviewList.innerHTML = '<div class="review-note">Once items are counted or pushed to Sage, Sage accuracy stats and all corrections will appear here.</div>';
+        reviewTotals.innerHTML = '';
+        reviewReportCsvBtn.disabled = true;
+        return;
+      }
+
+      let exactMatches = 0;
+      let overCount = 0;
+      let shortCount = 0;
+      let netVar = 0;
+      let absVar = 0;
+      const corrections = [];
+
+      for (const r of rows) {
+        if (r.adjustment === 0) {
+          exactMatches++;
+        } else {
+          if (r.adjustment > 0) overCount++;
+          else shortCount++;
+          netVar += r.adjustment;
+          absVar += Math.abs(r.adjustment);
+          corrections.push(r);
+        }
+      }
+
+      const accuracyPct = ((exactMatches / totalChecked) * 100).toFixed(1);
+      reviewNote.textContent = `Comparing Sage stock vs real counts across ${totalChecked.toLocaleString()} recorded count${totalChecked === 1 ? '' : 's'} (${corrections.length.toLocaleString()} correction${corrections.length === 1 ? '' : 's'}).`;
+      reviewReportCsvBtn.disabled = false;
+
+      if (corrections.length === 0) {
+        reviewList.innerHTML = '<div class="review-note">100% match so far — every counted item matched Sage stock.</div>';
+      } else {
+        // Sort largest discrepancies first
+        corrections.sort((a, b) => Math.abs(b.adjustment) - Math.abs(a.adjustment) || a.code.localeCompare(b.code));
+        const html = [];
+        for (const r of corrections) {
+          const sign = r.adjustment > 0 ? '+' : '';
+          const dStr = formatShortDate(r.date);
+          const metaParts = [r.source, dStr, r.by ? `by ${r.by}` : ''].filter(Boolean).join(' · ');
+          html.push(`
+            <div class="review-item">
+              <div class="review-item-info">
+                <div class="review-item-code">${escapeHtml(r.code)} <span style="font-family:var(--font-sans);font-weight:600;color:var(--ink-muted);margin-left:6px;">${escapeHtml(metaParts)}</span></div>
+                <div class="review-item-desc">${escapeHtml(r.desc)}</div>
+              </div>
+              <div class="review-item-right">
+                <span class="review-qty-btn" style="cursor:default;">${r.sageBefore.toLocaleString()} → ${r.countedQty.toLocaleString()} (${sign}${r.adjustment.toLocaleString()})</span>
+              </div>
+            </div>
+          `);
+        }
+        reviewList.innerHTML = html.join('');
+      }
+
+      const netSign = netVar > 0 ? '+' : '';
+      reviewTotals.innerHTML = `
+        <div class="review-total-row grand"><span>Sage stock accuracy</span><span>${accuracyPct}% (${exactMatches.toLocaleString()} / ${totalChecked.toLocaleString()} exact)</span></div>
+        <div class="review-total-row"><span>Corrections (Over / Short)</span><span>${corrections.length.toLocaleString()} (${overCount} over · ${shortCount} short)</span></div>
+        <div class="review-total-row"><span>Total units off (absolute)</span><span>${absVar.toLocaleString()} units</span></div>
+        <div class="review-total-row"><span>Net variance</span><span>${netSign}${netVar.toLocaleString()} units</span></div>
+      `;
+    }
+
+    function downloadAccuracyReportCsv() {
+      if (!lastReportRows || lastReportRows.length === 0) return;
+      const esc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const lines = [
+        ['Date', 'Status', 'Item Code', 'Description', 'Sage Qty Before', 'Real Count', 'Correction', 'Abs Variance', 'Counted By'].map(esc).join(','),
+      ];
+      for (const r of lastReportRows) {
+        lines.push([
+          r.date,
+          r.source,
+          r.code,
+          r.desc,
+          r.sageBefore,
+          r.countedQty,
+          r.adjustment,
+          Math.abs(r.adjustment),
+          r.by,
+        ].map(esc).join(','));
+      }
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `ept-sage-accuracy-report-${stamp}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Downloaded Sage accuracy report CSV');
     }
 
     function buildSummaryText() {
@@ -4371,16 +4866,24 @@
     }
 
     function renderReview() {
+      reviewReportCsvBtn.style.display = 'none';
+      reviewClearBtn.style.display = '';
+
       if (state.mode === 'stock') {
         const st = getStockStats();
-        reviewTitle.textContent = `Stock Take Summary (${st.counted} counted)`;
-        reviewNote.textContent = 'Mockup preview — no data is stored locally or sent to Sage yet. Next step connects shared multi-person sheet + daily Sage push.';
+        reviewTitle.textContent = stockSyncConfig
+          ? `Pending Push to Sage (${st.activeCount})`
+          : `Stock Take Summary (${st.activeCount} counted)`;
+        reviewNote.textContent = stockSyncConfig
+          ? 'Counts sync live to the shared Stock Take sheet across all staff phones. Daily Push to Sage logs all changes to Push Log and clears pending counts.'
+          : 'Mockup preview — no data is stored locally or sent to Sage yet. Connect Google Sheet secrets to enable live multi-person sync.';
         orderCustomerFields.style.display = 'none';
         reviewCopyBtn.style.display = 'none';
+        reviewSubmitBtn.style.display = stockSyncConfig ? 'none' : '';
         reviewSubmitBtn.textContent = st.pending > 0 ? `Push ${st.pending} to Sage (Mockup)` : 'All Synced (Mockup)';
 
         if (stockCounts.size === 0) {
-          reviewList.innerHTML = '<div class="review-note">No items counted yet. Tap any product to mark it counted.</div>';
+          reviewList.innerHTML = '<div class="review-note">No pending counts waiting to push. Tap any product to count it.</div>';
           reviewTotals.innerHTML = '';
           reviewSubmitBtn.disabled = true;
           return;
@@ -4429,15 +4932,16 @@
         reviewList.innerHTML = html.join('');
         const netSign = netDiff > 0 ? '+' : '';
         reviewTotals.innerHTML = `
-          <div class="review-total-row"><span>Counted / Remaining</span><span>${st.counted.toLocaleString()} / ${st.uncounted.toLocaleString()}</span></div>
-          <div class="review-total-row"><span>Matched Sage / Changed</span><span>${(st.counted - st.changed).toLocaleString()} / ${st.changed.toLocaleString()}</span></div>
-          <div class="review-total-row grand"><span>Net stock variance</span><span>${netSign}${netDiff.toLocaleString()} units</span></div>
+          <div class="review-total-row"><span>Total Counted / Remaining</span><span>${st.counted.toLocaleString()} / ${st.uncounted.toLocaleString()}</span></div>
+          <div class="review-total-row"><span>Pending push (this batch)</span><span>${st.activeCount.toLocaleString()}</span></div>
+          <div class="review-total-row grand"><span>Batch net variance</span><span>${netSign}${netDiff.toLocaleString()} units</span></div>
         `;
       } else if (state.mode === 'order') {
         reviewTitle.textContent = `Current Order (${orderLines.size})`;
         reviewNote.textContent = 'Salesman order mockup — clears automatically on each login.';
         orderCustomerFields.style.display = 'grid';
         reviewCopyBtn.style.display = '';
+        reviewSubmitBtn.style.display = '';
         reviewSubmitBtn.textContent = 'Submit Order (Mockup)';
 
         if (orderLines.size === 0) {
@@ -4528,6 +5032,11 @@
       if (e.target === numpadOverlay) closeNumpad();
     });
 
+    stockRefreshBtn.addEventListener('click', () => {
+      fetchLiveStockCounts({ silent: false });
+    });
+    stockReportBtn.addEventListener('click', openAccuracyReport);
+    reviewReportCsvBtn.addEventListener('click', downloadAccuracyReportCsv);
     modeReviewBtn.addEventListener('click', openReview);
     reviewCloseBtn.addEventListener('click', closeReview);
     reviewOverlay.addEventListener('click', (e) => {
@@ -4535,6 +5044,7 @@
     });
 
     reviewList.addEventListener('click', (e) => {
+      if (reviewView === 'report') return;
       const editBtn = e.target.closest('[data-edit-idx]');
       if (editBtn) {
         openNumpad(Number(editBtn.dataset.editIdx));
@@ -4546,7 +5056,12 @@
         const p = PRODUCTS[idx];
         if (state.mode === 'stock') {
           stockCounts.delete(idx);
-          if (p) p.qty = p.baseQty;
+          if (p) {
+            p.qty = p.baseQty;
+            if (stockSyncConfig) {
+              postLiveStockAction({ action: 'delete', code: p.code }, `Failed to remove ${p.code} from shared sheet`);
+            }
+          }
         } else if (state.mode === 'order') {
           orderLines.delete(idx);
         }
@@ -4556,6 +5071,20 @@
     });
 
     reviewClearBtn.addEventListener('click', () => {
+      if (state.mode === 'stock' && stockSyncConfig) {
+        if (!window.confirm('Clear ALL pending stock counts for everyone? (Push Log history will stay untouched.)')) {
+          return;
+        }
+        stockCounts.clear();
+        for (let i = 0; i < PRODUCTS.length; i++) {
+          PRODUCTS[i].qty = PRODUCTS[i].baseQty;
+        }
+        closeReview();
+        render();
+        showToast('Clearing shared pending counts…');
+        postLiveStockAction({ action: 'clear' }, 'Failed to clear shared counts');
+        return;
+      }
       resetMockupSession();
       render();
       showToast(state.mode === 'stock' ? 'Cleared all stock take counts' : 'Cleared order');

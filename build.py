@@ -55,8 +55,8 @@ def wrap_key(secret_key: bytes, wrapping_key: bytes) -> str:
     return base64.b64encode(wrapped).decode("ascii")
 
 
-def encrypt_prices(prices: list[float], key: bytes) -> str:
-    plaintext = json.dumps(prices, separators=(",", ":")).encode("utf-8")
+def encrypt_json(obj: object, key: bytes) -> str:
+    plaintext = json.dumps(obj, separators=(",", ":")).encode("utf-8")
     mac = hashlib.sha256(b"MAC:" + plaintext).digest()[:16]
     payload = mac + plaintext
 
@@ -70,6 +70,10 @@ def encrypt_prices(prices: list[float], key: bytes) -> str:
     return base64.b64encode(bytes(out)).decode("ascii")
 
 
+def encrypt_prices(prices: list[float], key: bytes) -> str:
+    return encrypt_json(prices, key)
+
+
 def compute_fingerprint(
     products: list[list],
     prices: list[float],
@@ -79,8 +83,10 @@ def compute_fingerprint(
     price_code: str,
     stock_code: str = "EPT500",
     order_code: str = "EPT900",
+    stock_sync_url: str = "",
+    stock_sync_token: str = "",
 ) -> str:
-    """Keyed deterministic fingerprint of catalogue inputs so unchanged builds are skipped without leaking prices."""
+    """Keyed deterministic fingerprint of catalogue inputs so unchanged builds are skipped without leaking secrets."""
     key = derive_key("fingerprint", price_code)
     payload = json.dumps(
         {
@@ -88,6 +94,9 @@ def compute_fingerprint(
             "view_code": normalize_code(view_code),
             "stock_code": normalize_code(stock_code),
             "order_code": normalize_code(order_code),
+            "stock_sync_hash": hashlib.sha256(f"{stock_sync_url}:{stock_sync_token}".encode("utf-8")).hexdigest()
+            if (stock_sync_url and stock_sync_token)
+            else "",
             "template_sha256": hashlib.sha256(template_text.encode("utf-8")).hexdigest(),
             "products": products,
             "prices": prices,
@@ -108,6 +117,8 @@ def render_catalog(
     price_code: str,
     stock_code: str = "EPT500",
     order_code: str = "EPT900",
+    stock_sync_url: str = "",
+    stock_sync_token: str = "",
 ) -> int:
     codes = {
         normalize_code(view_code),
@@ -130,6 +141,11 @@ def render_catalog(
     order_hash = verify_hash(order_key)
     wrapped_price_key = wrap_key(price_key, order_key)
     encrypted_prices = encrypt_prices(prices, price_key)
+    encrypted_stock_config = (
+        encrypt_json({"url": stock_sync_url.strip(), "token": stock_sync_token.strip()}, stock_key)
+        if (stock_sync_url.strip() and stock_sync_token.strip())
+        else ""
+    )
 
     template = template_path.read_text(encoding="utf-8")
     products_json = json.dumps(products, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -146,6 +162,7 @@ def render_catalog(
         .replace("__ORDER_HASH__", order_hash)
         .replace("__WRAPPED_PRICE_KEY__", wrapped_price_key)
         .replace("__ENCRYPTED_PRICES__", encrypted_prices)
+        .replace("__ENCRYPTED_STOCK_CONFIG__", encrypted_stock_config)
     )
     output_path.write_text(rendered, encoding="utf-8")
     return len(products)
@@ -160,6 +177,8 @@ def build_catalog(
     price_code: str,
     stock_code: str = "EPT500",
     order_code: str = "EPT900",
+    stock_sync_url: str = "",
+    stock_sync_token: str = "",
 ) -> int:
     products = []
     prices = []
@@ -193,6 +212,8 @@ def build_catalog(
         price_code=price_code,
         stock_code=stock_code,
         order_code=order_code,
+        stock_sync_url=stock_sync_url,
+        stock_sync_token=stock_sync_token,
     )
 
 
@@ -223,12 +244,22 @@ def main() -> None:
     parser.add_argument(
         "--stock-code",
         default="EPT500",
-        help="Access code for stock take mockup mode",
+        help="Access code for stock take mode",
     )
     parser.add_argument(
         "--order-code",
         default="EPT900",
         help="Access code for salesman order-taking mockup mode",
+    )
+    parser.add_argument(
+        "--stock-sync-url",
+        default="",
+        help="Optional Google Apps Script Web App URL for live shared Stock Take",
+    )
+    parser.add_argument(
+        "--stock-sync-token",
+        default="",
+        help="Optional shared secret token for live Stock Take",
     )
     parser.add_argument(
         "--out",
@@ -246,6 +277,8 @@ def main() -> None:
         price_code=args.price_code,
         stock_code=args.stock_code,
         order_code=args.order_code,
+        stock_sync_url=args.stock_sync_url,
+        stock_sync_token=args.stock_sync_token,
     )
     size_kb = Path(args.out).stat().st_size / 1024
     print(f"Built {args.out} with {count} products ({size_kb:.1f} KB)")

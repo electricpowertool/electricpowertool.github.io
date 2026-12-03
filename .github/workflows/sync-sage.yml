@@ -41,6 +41,8 @@ jobs:
           SAGE_REFRESH_TOKEN: ${{ secrets.SAGE_REFRESH_TOKEN }}
           SAGE_BUSINESS_ID: ${{ secrets.SAGE_BUSINESS_ID }}
           GH_SECRETS_PAT: ${{ secrets.GH_SECRETS_PAT }}
+          STOCK_SYNC_URL: ${{ secrets.STOCK_SYNC_URL }}
+          STOCK_SYNC_TOKEN: ${{ secrets.STOCK_SYNC_TOKEN }}
           CATALOG_TITLE: ${{ vars.CATALOG_TITLE }}
           CATALOG_VIEW_CODE: ${{ vars.CATALOG_VIEW_CODE }}
           CATALOG_PRICE_CODE: ${{ vars.CATALOG_PRICE_CODE }}

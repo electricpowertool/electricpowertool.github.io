@@ -387,6 +387,9 @@ def main() -> None:
     output_path = Path(args.out)
     fingerprint_path = ROOT / ".data-fingerprint"
 
+    stock_sync_url = (os.environ.get("STOCK_SYNC_URL") or "").strip()
+    stock_sync_token = (os.environ.get("STOCK_SYNC_TOKEN") or "").strip()
+
     template_text = template_path.read_text(encoding="utf-8")
     new_fingerprint = compute_fingerprint(
         products=products,
@@ -397,6 +400,8 @@ def main() -> None:
         price_code=args.price_code,
         stock_code=args.stock_code,
         order_code=args.order_code,
+        stock_sync_url=stock_sync_url,
+        stock_sync_token=stock_sync_token,
     )
 
     old_fingerprint = fingerprint_path.read_text(encoding="utf-8").strip() if fingerprint_path.exists() else ""
@@ -422,6 +427,8 @@ def main() -> None:
         price_code=args.price_code,
         stock_code=args.stock_code,
         order_code=args.order_code,
+        stock_sync_url=stock_sync_url,
+        stock_sync_token=stock_sync_token,
     )
     fingerprint_path.write_text(new_fingerprint + "\n", encoding="utf-8")
     size_kb = output_path.stat().st_size / 1024

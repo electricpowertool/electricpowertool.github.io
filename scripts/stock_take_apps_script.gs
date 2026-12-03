@@ -351,3 +351,7 @@ function doPost(e) {
     lock.releaseLock();
   }
 }
+
+function authorizeExternalRequest() {
+  UrlFetchApp.fetch('https://api.github.com', { muteHttpExceptions: true });
+}

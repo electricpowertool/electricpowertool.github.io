@@ -195,11 +195,10 @@ def post_stock_movement(
         "stock_item_id": stock_item_id,
         "date": date_str,
         "quantity": quantity,
+        "cost_price": round(cost_price, 4) if cost_price is not None and cost_price >= 0 else 0.0,
         "reference": reference[:25],
         "details": details[:255],
     }
-    if cost_price is not None and cost_price > 0:
-        mv_body["cost_price"] = round(cost_price, 4)
 
     payload = json.dumps({"stock_movement": mv_body}).encode("utf-8")
     data, _ = _http_json(
@@ -407,7 +406,7 @@ def main() -> None:
         item_id = str(sage_item["id"])
         live_sage_qty = float(normalize_number(sage_item.get("quantity_in_stock")))
         net_movements = fetch_movements_since(client, resolved_business_id, item_id, counted_dt)
-        same_day_sales = round(-net_movements, 4)  # Positive number means units sold after count
+        same_day_sales = 0.0 if net_movements == 0 else round(-net_movements, 4)  # Positive = units sold after count
         target_qty_now = max(0.0, round(counted_qty + net_movements, 4))
         adjustment = round(target_qty_now - live_sage_qty, 4)
 

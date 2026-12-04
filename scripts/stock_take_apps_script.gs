@@ -355,3 +355,55 @@ function doPost(e) {
 function authorizeExternalRequest() {
   UrlFetchApp.fetch('https://api.github.com', { muteHttpExceptions: true });
 }
+
+function dispatchWorkflow_(workflowFile) {
+  const ghToken = (PropertiesService.getScriptProperties().getProperty('GH_DISPATCH_TOKEN') || '').trim();
+  if (!ghToken) {
+    throw new Error('GH_DISPATCH_TOKEN is not set in Apps Script Properties.');
+  }
+  const url = 'https://api.github.com/repos/electricpowertool/electricpowertool.github.io/actions/workflows/' + workflowFile + '/dispatches';
+  const resp = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      Authorization: 'Bearer ' + ghToken,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'EPT-Stock-Take-AppsScript',
+    },
+    payload: JSON.stringify({ ref: 'main' }),
+    muteHttpExceptions: true,
+  });
+  const code = resp.getResponseCode();
+  if (code !== 204 && code !== 200) {
+    throw new Error('GitHub dispatch failed for ' + workflowFile + ' (HTTP ' + code + '): ' + resp.getContentText().slice(0, 200));
+  }
+}
+
+/**
+ * Reliable Mon-Fri evening auto-push (set up a daily 7pm-8pm Time-driven trigger in Apps Script -> Triggers).
+ * Skips Saturday/Sunday and skips dispatching if Active Counts is empty.
+ */
+function scheduledPushToSage() {
+  const now = new Date();
+  const day = now.getDay(); // 0 = Sun, 6 = Sat
+  if (day === 0 || day === 6) {
+    Logger.log('Weekend — skipping scheduled Push to Sage.');
+    return;
+  }
+  const activeSheet = getOrCreateSheet_(ACTIVE_SHEET_NAME, ACTIVE_HEADERS);
+  if (activeSheet.getLastRow() < 2) {
+    Logger.log('No pending counts in Active Counts — skipping scheduled Push to Sage.');
+    return;
+  }
+  dispatchWorkflow_('push-sage.yml');
+  Logger.log('Dispatched push-sage.yml for ' + (activeSheet.getLastRow() - 1) + ' pending item(s).');
+}
+
+/**
+ * Optional reliable daily catalogue sync (set up a daily 6pm-7pm Time-driven trigger in Apps Script -> Triggers).
+ */
+function scheduledSyncFromSage() {
+  dispatchWorkflow_('sync-sage.yml');
+  Logger.log('Dispatched sync-sage.yml.');
+}

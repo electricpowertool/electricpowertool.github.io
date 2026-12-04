@@ -1,9 +1,8 @@
 name: Push Stock Take to Sage
 
 on:
-  schedule:
-    # Mon-Fri at 7:07 PM UTC (7:07 PM Ireland GMT in Dec/Jan; off-peak minute for reliable cron firing)
-    - cron: "7 19 * * 1-5"
+  # Triggered reliably Mon-Fri 7-8 PM Irish time by Google Apps Script (scheduledPushToSage)
+  # and on-demand via the in-app "Push to Sage Now" button.
   workflow_dispatch:
     inputs:
       dry_run:

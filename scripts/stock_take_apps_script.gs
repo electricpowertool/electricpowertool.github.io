@@ -293,12 +293,14 @@ function doPost(e) {
       if (body.clearAll === true && lastRow >= 2) {
         activeSheet.deleteRows(2, lastRow - 1);
       } else if (lastRow >= 2) {
-        const codes = activeSheet.getRange(2, 1, lastRow - 1, 1).getValues();
-        for (let i = codes.length - 1; i >= 0; i--) {
-          const c = String(codes[i][0] || '').trim();
-          if (clearCodes[c]) {
-            activeSheet.deleteRow(i + 2);
-          }
+        const allRows = activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).getValues();
+        const remaining = allRows.filter(function (row) {
+          const c = String(row[0] || '').trim();
+          return c && !clearCodes[c];
+        });
+        activeSheet.deleteRows(2, lastRow - 1);
+        if (remaining.length > 0) {
+          activeSheet.getRange(2, 1, remaining.length, ACTIVE_HEADERS.length).setValues(remaining);
         }
       }
 

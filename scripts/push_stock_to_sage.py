@@ -76,6 +76,8 @@ def post_complete_push(
     batch_id: str,
     pushed_at: str,
     results: list[dict],
+    *,
+    clear_all: bool = False,
 ) -> dict:
     payload = json.dumps(
         {
@@ -84,6 +86,7 @@ def post_complete_push(
             "batchId": batch_id,
             "pushedAt": pushed_at,
             "results": results,
+            "clearAll": clear_all,
         }
     ).encode("utf-8")
     data, _ = _http_json(
@@ -91,7 +94,8 @@ def post_complete_push(
         method="POST",
         headers={"Content-Type": "text/plain;charset=utf-8"},
         data=payload,
-        timeout=30,
+        timeout=120,
+        max_retries=1,
     )
     if not data or not data.get("ok"):
         raise RuntimeError(f"Failed to log push results to Sheet: {data}")
@@ -518,7 +522,7 @@ def main() -> None:
         print(f"Dry run complete for {len(results)} item(s). Sheet was NOT modified.")
         return
 
-    post_complete_push(sync_url, sync_token, batch_id, pushed_at, results)
+    post_complete_push(sync_url, sync_token, batch_id, pushed_at, results, clear_all=not any_error)
     print(f"Logged {len(results)} item(s) to Push Log ({batch_id}) and cleared succeeded Active Counts.")
 
     if any_adjusted:

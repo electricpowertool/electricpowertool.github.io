@@ -397,6 +397,7 @@ def main() -> None:
                     "desc": desc,
                     "sageBefore": float(normalize_number(rec.get("baseQty"))),
                     "countedQty": counted_qty,
+                    "countedAt": counted_at_str,
                     "sameDaySales": 0,
                     "adjustment": 0,
                     "sageAfter": float(normalize_number(rec.get("baseQty"))),
@@ -432,6 +433,7 @@ def main() -> None:
                     "desc": desc or str(sage_item.get("description") or ""),
                     "sageBefore": live_sage_qty,
                     "countedQty": counted_qty,
+                    "countedAt": counted_at_str,
                     "sameDaySales": same_day_sales,
                     "adjustment": 0,
                     "sageAfter": live_sage_qty,
@@ -456,6 +458,7 @@ def main() -> None:
                     "desc": desc or str(sage_item.get("description") or ""),
                     "sageBefore": live_sage_qty,
                     "countedQty": counted_qty,
+                    "countedAt": counted_at_str,
                     "sameDaySales": same_day_sales,
                     "adjustment": adjustment,
                     "sageAfter": target_qty_now,
@@ -486,6 +489,7 @@ def main() -> None:
                     "desc": desc or str(sage_item.get("description") or ""),
                     "sageBefore": live_sage_qty,
                     "countedQty": counted_qty,
+                    "countedAt": counted_at_str,
                     "sameDaySales": same_day_sales,
                     "adjustment": adjustment,
                     "sageAfter": target_qty_now,
@@ -506,6 +510,7 @@ def main() -> None:
                     "desc": desc or str(sage_item.get("description") or ""),
                     "sageBefore": live_sage_qty,
                     "countedQty": counted_qty,
+                    "countedAt": counted_at_str,
                     "sameDaySales": same_day_sales,
                     "adjustment": adjustment,
                     "sageAfter": live_sage_qty,
@@ -522,7 +527,7 @@ def main() -> None:
         print(f"Dry run complete for {len(results)} item(s). Sheet was NOT modified.")
         return
 
-    post_complete_push(sync_url, sync_token, batch_id, pushed_at, results, clear_all=not any_error)
+    post_complete_push(sync_url, sync_token, batch_id, pushed_at, results)
     print(f"Logged {len(results)} item(s) to Push Log ({batch_id}) and cleared succeeded Active Counts.")
 
     if any_adjusted:

@@ -75,6 +75,13 @@ function getOrCreateSheet_(name, headers) {
   return sheet;
 }
 
+function normalizeCellDate_(rawVal) {
+  if (rawVal && typeof rawVal.toISOString === 'function') {
+    return rawVal.toISOString();
+  }
+  return String(rawVal || '').trim();
+}
+
 function readAllCounts_(sheet) {
   const lastRow = sheet.getLastRow();
   const counts = {};
@@ -91,7 +98,7 @@ function readAllCounts_(sheet) {
       qty: Number(values[i][3]) || 0,
       variance: Number(values[i][4]) || 0,
       by: String(values[i][5] || ''),
-      countedAt: String(values[i][6] || ''),
+      countedAt: normalizeCellDate_(values[i][6]),
       status: String(values[i][7] || 'pending'),
     };
   }
@@ -107,8 +114,7 @@ function readPushLog_(logSheet) {
   for (let i = 0; i < values.length; i++) {
     const code = String(values[i][2] || '').trim();
     if (!code) continue;
-    const rawDate = values[i][1];
-    const pushedAt = (rawDate instanceof Date) ? rawDate.toISOString() : String(rawDate || '');
+    const pushedAt = normalizeCellDate_(values[i][1]);
     rows.push({
       batchId: String(values[i][0] || ''),
       pushedAt: pushedAt,
@@ -239,11 +245,14 @@ function doPost(e) {
 
       const lastRow = activeSheet.getLastRow();
       if (lastRow >= 2) {
-        const codes = activeSheet.getRange(2, 1, lastRow - 1, 1).getValues();
-        for (let i = codes.length - 1; i >= 0; i--) {
-          if (String(codes[i][0] || '').trim() === code) {
-            activeSheet.deleteRow(i + 2);
-          }
+        const allRows = activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).getValues();
+        const remaining = allRows.filter(function (row) {
+          const c = String(row[0] || '').trim();
+          return c && c !== code;
+        });
+        activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).clearContent();
+        if (remaining.length > 0) {
+          activeSheet.getRange(2, 1, remaining.length, ACTIVE_HEADERS.length).setValues(remaining);
         }
       }
       return jsonOut_({ ok: true, code: code, serverTime: new Date().toISOString() });
@@ -251,10 +260,12 @@ function doPost(e) {
 
     if (action === 'clear') {
       const lastRow = activeSheet.getLastRow();
+      let cleared = 0;
       if (lastRow >= 2) {
-        activeSheet.deleteRows(2, lastRow - 1);
+        cleared = Object.keys(readAllCounts_(activeSheet)).length;
+        activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).clearContent();
       }
-      return jsonOut_({ ok: true, cleared: Math.max(0, lastRow - 1), serverTime: new Date().toISOString() });
+      return jsonOut_({ ok: true, cleared: cleared, serverTime: new Date().toISOString() });
     }
 
     if (action === 'complete_push') {
@@ -279,26 +290,40 @@ function doPost(e) {
             String(r.result || ''),
           ];
         });
-        logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, LOG_HEADERS.length).setValues(logRows);
+        const startRow = logSheet.getLastRow() + 1;
+        const neededRows = startRow + logRows.length - 1;
+        if (neededRows > logSheet.getMaxRows()) {
+          logSheet.insertRowsAfter(logSheet.getMaxRows(), neededRows - logSheet.getMaxRows());
+        }
+        logSheet.getRange(startRow, 1, logRows.length, LOG_HEADERS.length).setValues(logRows);
       }
 
-      // Clear pushed codes (or all active counts if clearAll=true)
-      const clearCodes = {};
+      // Clear only pushed codes whose Counted At has not changed since the push started
+      // (preserves any new counts or recounts entered during the push, and uses clearContent()
+      // so the sheet's maxRows never shrinks or hits "cannot delete all non-frozen rows").
+      const clearMap = {};
       for (let i = 0; i < results.length; i++) {
         if (results[i].cleared !== false && results[i].code) {
-          clearCodes[String(results[i].code).trim()] = true;
+          clearMap[String(results[i].code).trim()] = String(results[i].countedAt || '').trim();
         }
       }
       const lastRow = activeSheet.getLastRow();
-      if (body.clearAll === true && lastRow >= 2) {
-        activeSheet.deleteRows(2, lastRow - 1);
-      } else if (lastRow >= 2) {
+      if (lastRow >= 2) {
         const allRows = activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).getValues();
         const remaining = allRows.filter(function (row) {
           const c = String(row[0] || '').trim();
-          return c && !clearCodes[c];
+          if (!c) return false;
+          if (!Object.prototype.hasOwnProperty.call(clearMap, c)) return true;
+          const pushedCountedAt = clearMap[c];
+          if (pushedCountedAt) {
+            const currentAt = normalizeCellDate_(row[6]);
+            if (currentAt && currentAt !== pushedCountedAt) {
+              return true;
+            }
+          }
+          return false;
         });
-        activeSheet.deleteRows(2, lastRow - 1);
+        activeSheet.getRange(2, 1, lastRow - 1, ACTIVE_HEADERS.length).clearContent();
         if (remaining.length > 0) {
           activeSheet.getRange(2, 1, remaining.length, ACTIVE_HEADERS.length).setValues(remaining);
         }
@@ -383,23 +408,18 @@ function dispatchWorkflow_(workflowFile) {
 }
 
 /**
- * Reliable Mon-Fri evening auto-push (set up a daily 7pm-8pm Time-driven trigger in Apps Script -> Triggers).
- * Skips Saturday/Sunday and skips dispatching if Active Counts is empty.
+ * Reliable daily evening auto-push (set up a daily 7pm-8pm Time-driven trigger in Apps Script -> Triggers).
+ * Runs 7 days a week whenever Active Counts has pending items; skips dispatching if Active Counts is empty.
  */
 function scheduledPushToSage() {
-  const now = new Date();
-  const day = now.getDay(); // 0 = Sun, 6 = Sat
-  if (day === 0 || day === 6) {
-    Logger.log('Weekend — skipping scheduled Push to Sage.');
-    return;
-  }
   const activeSheet = getOrCreateSheet_(ACTIVE_SHEET_NAME, ACTIVE_HEADERS);
-  if (activeSheet.getLastRow() < 2) {
+  const pendingCount = Object.keys(readAllCounts_(activeSheet)).length;
+  if (pendingCount === 0) {
     Logger.log('No pending counts in Active Counts — skipping scheduled Push to Sage.');
     return;
   }
   dispatchWorkflow_('push-sage.yml');
-  Logger.log('Dispatched push-sage.yml for ' + (activeSheet.getLastRow() - 1) + ' pending item(s).');
+  Logger.log('Dispatched push-sage.yml for ' + pendingCount + ' pending item(s).');
 }
 
 /**

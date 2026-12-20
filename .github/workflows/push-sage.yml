@@ -1,8 +1,8 @@
 name: Push Stock Take to Sage
 
 on:
-  # Triggered reliably Mon-Fri 7-8 PM Irish time by Google Apps Script (scheduledPushToSage)
-  # and on-demand via the in-app "Push to Sage Now" button.
+  # Triggered reliably daily 7-8 PM Irish time by Google Apps Script (scheduledPushToSage)
+  # whenever Active Counts has pending items, and on-demand via the in-app "Push to Sage Now" button.
   workflow_dispatch:
     inputs:
       dry_run:
